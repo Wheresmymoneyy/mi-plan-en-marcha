@@ -26,7 +26,8 @@ p{margin:0;max-width:66ch}a{color:var(--tx)}
 .in{max-width:1120px;margin:auto;padding-inline:max(16px,3vw)}
 header{background:var(--track);color:var(--on);padding-top:env(safe-area-inset-top)}
 header{overflow:hidden;box-shadow:inset 0 -14px var(--deep)}
-header .in{padding-block:18px 0;position:relative}
+header .in{padding-block:18px 0;position:relative}header .in>:is(h1,p,.facts,.cta,.row):last-child{margin-bottom:32px}
+/* iPhone: en la app instalada, una pantalla corta dejaba la barra inferior más arriba */@media(display-mode:standalone){html{min-height:calc(100% + env(safe-area-inset-top))}}
 .lead{margin-top:8px;font-size:17px}.cta{margin-top:16px;position:relative;z-index:1;width:fit-content}
 .scene{display:block;width:100%;max-width:560px;height:auto;margin:2px 0 0 auto;padding-bottom:10px}
 .cta+.scene{margin-top:-62px}

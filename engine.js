@@ -393,7 +393,9 @@ function rewards(p, sessions, checkins, days, today) {
   const uniq = new Set(sessions.map(s => s.date)).size;
   const plus = new Set(sessions.filter(s => s.extra && sessions.some(o => o !== s && o.date === s.date)).map(s => s.date)).size; // actividad además de la sesión
   const habits = dayList.reduce((a, [, x]) => a + Math.min(4, (x.habits || []).length), 0);
-  const xp = liftPoints(sessions) + habits * 5 + uniq * 50 + plus * 20 + checkins.length * 40 + meals * 5 + steps * 15 + sleep * 5;
+  const first = checkins.some(c => c.first) ? 1 : 0; // el peso del formulario cuenta como primera revisión
+  const parts = [['Peso inicial de tu formulario', first * 40], ['Revisiones', (checkins.length - first) * 40], ['Sesiones y actividades', uniq * 50], ['Actividad adicional', plus * 20], ['Pesas, series y marcas', liftPoints(sessions)], ['Hábitos', habits * 5], ['Meta de pasos', steps * 15], ['Comidas registradas', meals * 5], ['Dormir 7 h o más', sleep * 5]].filter(x => x[1]);
+  const xp = parts.reduce((a, x) => a + x[1], 0);
   let level = 1; while (xp >= need(level + 1)) level++;
   const need0 = need(level), need1 = need(level + 1);
   // Racha semanal: vale completar todas las sesiones menos una
@@ -417,7 +419,7 @@ function rewards(p, sessions, checkins, days, today) {
     ['Caminante', 'Cumple 14 días de pasos', steps, 14], ['Descanso serio', 'Duerme 7 h o más 14 noches', sleep, 14],
     ['Más fuerte', 'Mejora tu marca en 3 ejercicios', pr, 3], ['Mil series', 'Completa 1,000 series', sets, 1000],
   ].map(([name, how, v, goal]) => ({ name, how, v: Math.min(v, goal), goal, won: v >= goal }));
-  return { xp, level, from: need0, to: need1, streak, best, badges, uniq, themes: THEMES.map(([id, name, lv]) => ({ id, name, lv, open: level >= lv })) };
+  return { xp, parts, level, from: need0, to: need1, streak, best, badges, uniq, themes: THEMES.map(([id, name, lv]) => ({ id, name, lv, open: level >= lv })) };
 }
 const need = l => 100 * (l - 1) * l / 2 + 100 * (l - 1); // 0, 200, 500, 900...
 function bests(sessions) {
