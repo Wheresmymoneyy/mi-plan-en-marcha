@@ -1,0 +1,394 @@
+// Motor del plan: funciones puras, sin pantalla ni guardado.
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return ymd(d); };
+const daysBetween = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5);
+const dow = s => (toDate(s).getDay() + 6) % 7; // lunes = 0
+const monday = s => addDays(s, -dow(s));
+
+const GOALS = {
+  grasa: 'Perder grasa', recomp: 'Recomponer el cuerpo', musculo: 'Ganar músculo',
+  fuerza: 'Ganar fuerza', resistencia: 'Mejorar resistencia', salud: 'Salud y energía',
+};
+
+// Condiciones que cambian el plan
+function flags(p) {
+  const h = p.health || [];
+  return {
+    stop: h.includes('sintomas') && !p.cleared, // solo caminata suave hasta valoración médica
+    noNumbers: h.includes('embarazo') || h.includes('tca'), // sin calorías ni metas de peso
+    kidney: h.includes('rinon'),
+    condition: h.includes('corazon') || h.includes('diabetes') || h.includes('rinon'),
+  };
+}
+
+const bmi = (kg, cm) => kg / (cm / 100) ** 2;
+
+function nutrition(p, kg = p.weight) {
+  const fl = flags(p), B = bmi(kg, p.height);
+  const k = p.sex === 'h' ? 5 : p.sex === 'm' ? -161 : -78;
+  const bmr = 10 * kg + 6.25 * p.height - 5 * p.age + k;
+  const base = { sed: 1.3, lig: 1.45, act: 1.6, muy: 1.75 }[p.daily] || 1.3;
+  const met = { suave: 2.5, moderada: 3.5, alta: 4.5 }[p.intensity] || 3.5; // METs netos, estimación
+  const train = met * kg * (p.days.length * p.minutes / 60) / 7;
+  const tdee = bmr * base + train + (p.adj || 0);
+  const floor = p.sex === 'h' ? 1500 : p.sex === 'm' ? 1200 : 1350;
+  const notes = [];
+  let delta = 0;
+  const gap = p.target ? p.target - kg : 0;
+  const weeks = Math.max(4, (p.weeks || 12) - Math.max(0, p.elapsed || 0));
+  let limited = false;
+  if (p.goal === 'grasa') {
+    const cap = Math.min(tdee * .2, B >= 30 ? 750 : 500, kg * .01 * 1100);
+    if (B < 18.5) notes.push('Tu peso ya está por debajo del rango saludable, así que el plan no crea déficit.');
+    else if (p.target && gap >= -.2) notes.push('Llegaste a tu peso meta: el plan pasa a mantenimiento.');
+    else {
+      const need = p.target ? -gap * 7700 / (weeks * 7) : tdee * .15;
+      limited = need > cap + 1;
+      delta = -clamp(need, Math.min(200, cap), cap);
+    }
+  } else if (p.goal === 'recomp') delta = B >= 25 ? -tdee * .08 : 0;
+  else if (p.goal === 'musculo') {
+    const cap = tdee * .1;
+    if (p.target && gap <= .2) notes.push('Llegaste a tu peso meta: el plan pasa a mantenimiento.');
+    else {
+      const need = p.target ? gap * 7700 / (weeks * 7) : tdee * .07;
+      limited = need > cap + 1;
+      delta = clamp(need, tdee * .05, cap);
+    }
+  } else if (p.goal === 'fuerza') delta = B < 25 ? tdee * .03 : 0;
+  if (B < 18.5 && delta <= 0) delta = tdee * .08;
+  let kcal = tdee + delta;
+  if (kcal < floor) { kcal = Math.max(floor, Math.min(floor, tdee)); notes.push(`El plan no baja de ${floor} kcal diarias sin supervisión profesional.`); }
+  kcal = Math.round(kcal / 10) * 10;
+  const real = kcal - tdee;
+  const w25 = 25 * (p.height / 100) ** 2;
+  const ref = B > 27 ? w25 + .25 * (kg - w25) : kg;
+  let gkg = { grasa: 1.8, recomp: 1.8, musculo: 1.7, fuerza: 1.6, resistencia: 1.4, salud: 1.2 }[p.goal];
+  if (fl.kidney) { gkg = .8; notes.push('Con enfermedad renal, la proteína debe fijarla tu médico. El plan usa 0.8 g/kg como tope provisional.'); }
+  const protein = Math.round(Math.min(ref * gkg, kcal * .35 / 4) / 5) * 5;
+  const fat = Math.round(Math.max(kcal * .28 / 9, ref * .6) / 5) * 5;
+  const carbs = Math.round(Math.max(0, kcal - protein * 4 - fat * 9) / 4 / 5) * 5;
+  const fiber = Math.max(25, Math.round(kcal * 14 / 1000));
+  const rate = real * 7 / 7700; // kg por semana esperados
+  const eta = p.target && Math.abs(rate) > .03 && Math.sign(gap) === Math.sign(rate) ? Math.ceil(gap / rate) : null;
+  return { bmr: Math.round(bmr), tdee: Math.round(tdee), kcal, protein, fat, carbs, fiber, rate, eta, limited, notes, bmi: B, floor };
+}
+
+function stepsGoal(p, wk) {
+  const start = { sed: 6000, lig: 7000, act: 8000, muy: 9000 }[p.daily] || 6000;
+  return Math.min(p.age >= 60 ? 8000 : 10000, start + 500 * Math.floor(wk / 4));
+}
+
+const weekOf = (p, date) => Math.max(0, Math.floor(daysBetween(monday(p.start), date) / 7));
+
+function split(goal, d) { // cuántos días de fuerza
+  const t = {
+    musculo: [0, 1, 2, 3, 4, 5, 5], fuerza: [0, 1, 2, 3, 4, 5, 5], recomp: [0, 1, 2, 3, 3, 4, 4],
+    grasa: [0, 1, 2, 2, 3, 3, 4], resistencia: [0, 1, 2, 2, 2, 2, 2], salud: [0, 1, 2, 2, 2, 3, 3],
+  };
+  return t[goal][d];
+}
+
+const FULL = [['Cuerpo completo A', 'sq hp hr hi co vp ca bi'], ['Cuerpo completo B', 'hi vp vr lu co hp tr la'], ['Cuerpo completo C', 'lu hr hp hi co vr bi ca']];
+const UP = [['Tren superior A', 'hp hr vp vr bi tr la'], ['Tren superior B', 'vp vr hp hr la tr bi']];
+const LOW = [['Pierna y abdomen A', 'sq hi lu co ca hi sq'], ['Pierna y abdomen B', 'hi sq co lu ca sq hi']];
+const PP = [['Empuje', 'hp vp hp la tr co'], ['Jalón', 'vr hr vr bi hr co']];
+function templates(s) {
+  if (s <= 3) return FULL.slice(0, s);
+  if (s === 4) return [UP[0], LOW[0], UP[1], LOW[1]];
+  return [UP[0], LOW[0], PP[0], PP[1], LOW[1]];
+}
+
+function options(p, pat) {
+  const eq = p.equip.includes('g') ? ['n', 'b', 'm', 'p', 'g'] : ['n', ...p.equip];
+  const av = p.avoid || [];
+  let list = EX.filter(e => e.pat === pat && [...e.eq].some(x => eq.includes(x)) && ![...e.avoid].some(x => av.includes(x)));
+  // Con más equipo, primero lo que permite cargar peso
+  const loaded = list.filter(e => p.equip.includes('g') ? e.eq.includes('g') : p.equip.includes('m') ? e.eq.includes('m') : p.equip.includes('b') ? e.eq.includes('b') : true);
+  // Las versiones fáciles solo entran cuando no queda otra opción
+  const easy = ['wallpush', 'boxsquat', 'prone', 'slbridge'], strong = loaded.filter(e => !easy.includes(e.id));
+  if (strong.length) loaded.splice(0, loaded.length, ...strong);
+  if (loaded.length) list = [...loaded, ...list.filter(e => !loaded.includes(e))];
+  if (p.exp === 'nuevo') list = [...list.filter(e => !['squat', 'deadlift', 'mpress', 'barrow', 'bench'].includes(e.id)), ...list.filter(e => ['squat', 'deadlift', 'mpress', 'barrow', 'bench'].includes(e.id))];
+  return { list, main: Math.max(1, loaded.length) };
+}
+
+function strength(p, tpl, idx, block, light, min, intensity) {
+  const compound = 'sq hi hp vp hr vr lu'.split(' ');
+  const warm = min <= 20 ? 3 : min <= 45 ? 5 : 8, cool = min <= 20 ? 0 : 3;
+  const wantCardio = ['grasa', 'resistencia', 'salud'].includes(p.goal) && min >= 45;
+  const finisher = wantCardio ? (min >= 60 ? 15 : 10) : 0;
+  let sets = p.exp === 'nuevo' ? 2 : 3;
+  if (intensity === 'alta' && p.exp !== 'nuevo' && min >= 45) sets = 4;
+  if (intensity === 'suave') sets = 2;
+  if (light) sets = Math.max(1, sets - 1);
+  let rest = p.goal === 'fuerza' ? 150 : p.goal === 'musculo' || p.goal === 'recomp' ? 90 : 60;
+  const superset = min <= 30; // alternar dos ejercicios ahorra descanso
+  if (superset) rest = Math.min(rest, 60);
+  const perSet = 45 + (superset ? rest / 2 : rest);
+  const n = clamp(Math.floor((min - warm - cool - finisher) * 60 / (sets * perSet + 30)), 2, 8);
+  let rir = intensity === 'alta' ? 1 : intensity === 'suave' ? 4 : 2;
+  if (p.exp === 'nuevo') rir = Math.max(2, rir);
+  if (light) rir = Math.max(3, rir);
+  const used = [], items = [];
+  tpl[1].split(' ').forEach((pat, j) => {
+    if (items.length >= n) return;
+    const { list, main } = options(p, pat);
+    if (!list.length) return;
+    let e;
+    const sw = p.swaps?.[`${idx}-${j}`];
+    if (sw && list.some(x => x.id === sw) && !used.includes(sw)) e = list.find(x => x.id === sw);
+    else {
+      for (let t = 0; t < list.length && !e; t++) {
+        const c = t < main ? list[(idx + block + t) % main] : list[t];
+        if (!used.includes(c.id)) e = c;
+      }
+    }
+    if (!e) return;
+    used.push(e.id);
+    const heavy = p.goal === 'fuerza' && compound.includes(pat) && [...e.eq].every(x => 'mg'.includes(x));
+    let r = heavy ? (p.exp === 'nuevo' ? [5, 8] : [3, 6]) : compound.includes(pat)
+      ? ({ musculo: [6, 12], recomp: [8, 12], fuerza: [6, 10], grasa: [8, 12] }[p.goal] || [10, 15]) : [10, 15];
+    if (!heavy && e.eq.includes('n')) r = [8, 15];
+    if (e.sec) r = [20, 45];
+    items.push({ id: e.id, slot: `${idx}-${j}`, sets, lo: r[0], hi: r[1], sec: e.sec, rest: heavy ? Math.max(rest, superset ? 60 : 150) : rest, rir });
+  });
+  return { type: 'S', name: tpl[0], min, warm, cool, finisher, superset, light, intensity, items };
+}
+
+const CARDIO = { caminar: 'Caminata', correr: 'Carrera', bici: 'Bicicleta', nadar: 'Natación', casa: 'Circuito en casa' };
+function cardio(p, idx, wk, light, min, intensity) {
+  let mode = (p.cardio?.length ? p.cardio : ['caminar'])[idx % (p.cardio?.length || 1)];
+  if ((p.avoid || []).includes('k') && ['correr', 'casa'].includes(mode)) mode = 'caminar';
+  if ((p.avoid || []).includes('s') && mode === 'nadar') mode = 'caminar';
+  const fl = flags(p);
+  if (fl.stop) mode = 'caminar';
+  const warm = min <= 20 ? 3 : 5, cool = min <= 20 ? 2 : 5, main = min - warm - cool;
+  const canHard = !fl.stop && !fl.condition && !light && !(p.health || []).includes('embarazo');
+  const hard = canHard && intensity === 'alta' && idx < 2 && (p.exp !== 'nuevo' || wk >= 4);
+  const mid = canHard && !hard && intensity !== 'suave' && idx === 0;
+  let text, label;
+  if (hard) {
+    const r = clamp(Math.floor(main / 4), 2, 6), rest = main - r * 4;
+    label = 'Intervalos';
+    text = `${r} rondas de 2 min fuertes (solo puedes decir palabras sueltas) y 2 min suaves${rest > 0 ? `. Termina con ${rest} min a ritmo cómodo` : ''}.`;
+  } else if (mid) {
+    const r = Math.max(2, Math.floor(main / 5)), rest = main - r * 5;
+    label = 'Cambios de ritmo';
+    text = `${r} rondas de 1 min vivo y 4 min cómodos${rest > 0 ? `, más ${rest} min cómodos al final` : ''}.`;
+  } else { label = 'Ritmo cómodo'; text = `${main} min continuos a un ritmo en el que puedas conversar.`; }
+  if (mode === 'casa') text += ' Alterna sentadillas, escaladores, desplazamientos laterales y marcha.';
+  return { type: 'C', name: `${CARDIO[mode]}: ${label.toLowerCase()}`, mode, min, warm, cool, text, hard, light, intensity, items: [] };
+}
+
+// Plan de la semana que contiene la fecha
+function weekPlan(p, date) {
+  const m = monday(date), wk = weekOf(p, date), block = Math.floor(wk / 4), light = wk % 4 === 3;
+  const fl = flags(p), days = [...p.days].sort((a, b) => a - b), d = days.length;
+  const s = fl.stop ? 0 : split(p.goal, d), tp = templates(s);
+  let si = 0, ci = 0;
+  const intensity = fl.stop ? 'suave' : (fl.condition && p.intensity === 'alta') ? 'moderada' : p.intensity;
+  const out = days.map((dw, i) => {
+    const isS = Math.floor((i + 1) * s / d) > Math.floor(i * s / d);
+    const kind = isS ? 'S' : 'C', idx = isS ? si++ : ci++;
+    return { date: addDays(m, dw), dw, kind, idx, tpl: tp[idx] };
+  });
+  return {
+    wk, block, light, intensity, tp,
+    days: out.map(o => ({ ...o, session: build(p, o, wk, block, light, p.minutes, intensity) })),
+  };
+}
+function build(p, o, wk, block, light, min, intensity) {
+  return o.kind === 'S' ? strength(p, o.tpl, o.idx, block, light, min, intensity) : cardio(p, o.idx, wk, light, min, intensity);
+}
+
+function volume(plan) {
+  const v = {}; let aer = 0;
+  for (const d of plan.days) {
+    const s = d.session;
+    if (s.type === 'C') aer += s.min * (s.hard ? 1.4 : 1);
+    else {
+      aer += s.finisher;
+      for (const it of s.items) for (const [m, w] of Object.entries(MUS[EX.find(e => e.id === it.id).pat])) v[m] = (v[m] || 0) + w * it.sets;
+    }
+  }
+  return { muscles: Object.entries(v).sort((a, b) => b[1] - a[1]), aerobic: Math.round(aer) };
+}
+
+// ---- Comida ----
+function allowed(p, m) {
+  return Object.keys(m.ing).every(k => {
+    const f = F[k];
+    if (p.diet !== 'omni' && ['carne', 'pescado'].includes(f.kind)) return false;
+    if (p.diet === 'vegano' && f.kind) return false;
+    return !(f.al || []).some(a => (p.allergy || []).includes(a));
+  });
+}
+function mealOptions(p, slot) {
+  const ok = MEALS.filter(m => m.slot === slot && allowed(p, m));
+  const quick = ok.filter(m => m.min <= (p.cook || 30));
+  return quick.length >= 2 ? quick : ok;
+}
+const macro = g => {
+  const t = { k: 0, p: 0, c: 0, f: 0, fb: 0 };
+  for (const [id, q] of Object.entries(g)) for (const x in t) t[x] += F[id][x] * q / 100;
+  return t;
+};
+function fit(meal, kT, pT) {
+  const part = f => Object.fromEntries(Object.entries(meal.ing).filter(([k]) => f(F[k].r)));
+  const P = macro(part(r => r === 'p')), E = macro(part(r => r === 'c' || r === 'g')), V = macro(part(r => r === 'v'));
+  let a = 1, b = 1;
+  const hasP = P.p > 0, hasE = E.k > 0;
+  if (hasP && hasE) {
+    const det = P.p * E.k - E.p * P.k;
+    if (Math.abs(det) > 1) a = ((pT - V.p) * E.k - E.p * (kT - V.k)) / det;
+    a = clamp(a, .6, 2);
+    b = clamp((kT - V.k - a * P.k) / E.k, .4, 2.4);
+    a = clamp((kT - V.k - b * E.k) / P.k, .6, 2.2) < a && a * P.k + b * E.k + V.k > kT * 1.08 ? clamp((kT - V.k - b * E.k) / P.k, .6, 2.2) : a;
+  } else if (hasP) a = clamp((kT - V.k) / P.k, .6, 2.2);
+  else if (hasE) b = clamp((kT - V.k) / E.k, .5, 2.4);
+  const g = {};
+  for (const [k, q] of Object.entries(meal.ing)) {
+    const f = F[k], x = q * (f.r === 'p' ? a : f.r === 'v' ? 1 : b);
+    g[k] = f.u ? Math.max(f.r === 'v' ? 1 : .5, f.r === 'v' ? Math.round(x / f.u[0]) : k === 'huevo' ? Math.max(1, Math.round(x / f.u[0])) : Math.round(x / f.u[0] * 2) / 2) * f.u[0]
+      : k === 'aceite' || k === 'chia' ? Math.max(2, Math.round(x)) : x < 40 ? Math.max(5, Math.round(x / 5) * 5) : Math.round(x / 10) * 10;
+  }
+  return g;
+}
+const SLOTS = {
+  3: [['d', .28], ['c', .40], ['n', .32]], 4: [['d', .25], ['c', .36], ['s', .12], ['n', .27]],
+  5: [['d', .22], ['s', .11], ['c', .33], ['s', .11], ['n', .23]],
+};
+const SLOTNAME = { d: 'Desayuno', c: 'Comida', n: 'Cena', s: 'Colación' };
+function dayMenu(p, date, nut, foodSwaps = {}) {
+  const n = daysBetween('2026-01-05', date), slots = SLOTS[p.meals] || SLOTS[3];
+  const opts = slots.map(([s]) => mealOptions(p, s));
+  const compose = pick => {
+    let kLeft = nut.kcal, pLeft = nut.protein, share = slots.reduce((a, s) => a + s[1], 0);
+    const meals = slots.map(([slot, w], i) => {
+      const o = opts[i];
+      if (!o.length) { share -= w; return null; }
+      const m = o[pick[i] % o.length], g = fit(m, kLeft * w / share, pLeft * w / share), t = macro(g);
+      kLeft -= t.k; pLeft = Math.max(0, pLeft - t.p); share -= w;
+      return { ...m, i, g, t, count: o.length };
+    }).filter(Boolean);
+    const total = meals.reduce((a, m) => { for (const x in a) a[x] += m.t[x]; return a; }, { k: 0, p: 0, c: 0, f: 0, fb: 0 });
+    return { meals, total };
+  };
+  // Menos es mejor: calorías y proteína cerca de la meta, sin repetir plato ni fuente de proteína
+  const score = d => {
+    const main = d.meals.map(m => Object.keys(m.ing).find(k => F[k].r === 'p')).filter(Boolean), ids = d.meals.map(m => m.id);
+    const soy = p.diet === 'omni' ? main.filter(k => ['tofu', 'soya', 'bsoya'].includes(k)).length : 0;
+    const pe = d.total.p / nut.protein - 1;
+    return Math.abs(d.total.k / nut.kcal - 1) * 3 + (pe < 0 ? Math.max(0, -pe - .12) * 3 - pe * .2 : pe * .4) + (main.length - new Set(main).size) * .12 + (ids.length - new Set(ids).size) + soy * .15;
+  };
+  // La fecha mueve la ventana de opciones: así el menú cambia cada día
+  let pick = slots.map((_, i) => n + i * 3), best = score(compose(pick));
+  for (let pass = 0; pass < 2; pass++) slots.forEach((_, i) => {
+    for (let k = 1; k < Math.min(5, opts[i].length); k++) {
+      const t = [...pick]; t[i] = n + i * 3 + k;
+      const v = score(compose(t)) + k * .025;
+      if (v < best) { best = v; pick = t; }
+    }
+  });
+  return compose(pick.map((x, i) => x + (foodSwaps[`${date}-${i}`] || 0)));
+}
+function qty(k, g) {
+  const f = F[k];
+  if (!f.u) return `${g} g`;
+  const n = g / f.u[0], w = Math.floor(n), h = n % 1 ? '½' : '';
+  return `${w || ''}${h && w ? ' ' : ''}${h} ${n > 1 ? f.u[2] : f.u[1]}`;
+}
+function shopping(p, from, nut, sw) {
+  const t = {};
+  for (let i = 0; i < 7; i++) for (const m of dayMenu(p, addDays(from, i), nut, sw).meals) for (const [k, g] of Object.entries(m.g)) t[k] = (t[k] || 0) + g;
+  const by = {};
+  for (const [k, g] of Object.entries(t)) (by[F[k].g] ||= []).push([k, g]);
+  return by;
+}
+
+// ---- Progreso ----
+function trend(list) { // pendiente en kg por semana, regresión lineal
+  const pts = list.filter(c => c.weight);
+  if (pts.length < 3) return null;
+  const x = pts.map(c => daysBetween(pts[0].date, c.date) / 7), y = pts.map(c => c.weight), n = x.length;
+  if (x[n - 1] < 1.9) return null;
+  const mx = x.reduce((a, b) => a + b) / n, my = y.reduce((a, b) => a + b) / n;
+  const sxx = x.reduce((a, v) => a + (v - mx) ** 2, 0);
+  return sxx ? x.reduce((a, v, i) => a + (v - mx) * (y[i] - my), 0) / sxx : null;
+}
+// Propone corregir la estimación de gasto, nunca más de 150 kcal por vez
+function advise(p, checkins, today) {
+  if (flags(p).noNumbers) return null;
+  const from = p.adjAt && p.adjAt > addDays(today, -35) ? p.adjAt : addDays(today, -35);
+  const list = checkins.filter(c => c.date >= from && c.weight).sort((a, b) => a.date < b.date ? -1 : 1);
+  const r = trend(list);
+  if (r === null) return null;
+  const kg = list[list.length - 1].weight, nut = nutrition(p, kg), diff = r - nut.rate;
+  if (r < -.01 * kg) return { add: 150, rate: r, why: 'Estás bajando más de 1% de tu peso por semana. Conviene comer más para cuidar músculo y energía.' };
+  const low = list.slice(-3), adh = low.reduce((a, c) => a + (c.adherence || 3), 0) / low.length;
+  if (Math.abs(diff) < Math.max(.15, kg * .002)) return { add: 0, rate: r, why: 'Tu peso avanza como se esperaba. No cambies nada.' };
+  if (adh < 3) return { add: 0, rate: r, why: 'El peso no va como se esperaba, pero seguiste el plan solo en parte. Antes de cambiar calorías, simplifica: elige las comidas que más te gustan y repítelas.' };
+  const add = clamp(Math.round(-diff * 1100 / 2 / 50) * 50, -150, 150);
+  if (add < 0 && nut.kcal <= nut.floor) return { add: 0, rate: r, why: 'Ya estás en el mínimo de calorías del plan. En lugar de comer menos, suma caminata o consulta a un nutriólogo.' };
+  if (!add) return { add: 0, rate: r, why: 'La diferencia es pequeña. Mantén el plan una semana más.' };
+  return { add, rate: r, why: add < 0 ? 'Tu gasto real parece menor que el estimado.' : 'Tu gasto real parece mayor que el estimado.' };
+}
+
+function nextLoad(it, sessions) { // progresión doble: primero repeticiones, luego peso
+  const last = [...sessions].sort((a, b) => a.at - b.at).reverse().find(s => s.log?.[it.id]?.some(x => x.ok));
+  if (!last) return { last: null, tip: `Empieza con un peso que te permita ${it.lo} ${it.sec ? 'segundos' : 'repeticiones'} y sentir que podrías hacer ${it.rir} más.` };
+  const sets = last.log[it.id].filter(x => x.ok), kg = Math.max(...sets.map(x => +x.kg || 0)), min = Math.min(...sets.map(x => +x.reps || 0));
+  if (min >= it.hi && kg) { const up = Math.max(1, Math.round(kg * .05 * 2) / 2); return { last, sets, kg: kg + up, reps: it.lo, tip: `Completaste el rango: sube a ${kg + up} kg y vuelve a ${it.lo} repeticiones.` }; }
+  if (min >= it.hi) return { last, sets, kg: 0, reps: it.lo, tip: 'Completaste el rango: añade peso, baja más lento o cambia a una variante más difícil.' };
+  return { last, sets, kg, reps: Math.min(it.hi, min + 1), tip: `Mismo peso, busca ${Math.min(it.hi, min + 1)} ${it.sec ? 'segundos' : 'repeticiones'} por serie.` };
+}
+
+// ---- Recompensas: premian hábitos, nunca kilos ----
+const THEMES = [['tartan', 'Tartán', 1], ['azul', 'Pista azul', 2], ['bosque', 'Bosque', 4], ['violeta', 'Violeta', 6], ['magenta', 'Magenta', 8]];
+function rewards(p, sessions, checkins, days, today) {
+  const dayList = Object.entries(days);
+  const meals = dayList.reduce((a, [, d]) => a + (d.meals || []).filter(Boolean).length, 0);
+  const steps = dayList.filter(([d, x]) => x.steps && x.steps >= stepsGoal(p, weekOf(p, d))).length;
+  const sleep = dayList.filter(([, x]) => x.sleep >= 7).length;
+  const uniq = new Set(sessions.map(s => s.date)).size;
+  const xp = uniq * 50 + checkins.length * 40 + meals * 5 + steps * 15 + sleep * 5;
+  let level = 1; while (xp >= need(level + 1)) level++;
+  const need0 = need(level), need1 = need(level + 1);
+  // Racha semanal: vale completar todas las sesiones menos una
+  const perWeek = {};
+  for (const d of new Set(sessions.map(s => s.date))) perWeek[monday(d)] = (perWeek[monday(d)] || 0) + 1;
+  const goal = Math.max(1, p.days.length - 1);
+  let w = monday(today), streak = 0;
+  if ((perWeek[w] || 0) >= goal) streak++;
+  for (w = addDays(w, -7); (perWeek[w] || 0) >= goal; w = addDays(w, -7)) streak++;
+  let best = 0, run = 0;
+  const ws = Object.keys(perWeek).sort();
+  if (ws.length) for (let x = ws[0]; x <= monday(today); x = addDays(x, 7)) { run = (perWeek[x] || 0) >= goal ? run + 1 : 0; best = Math.max(best, run); }
+  const sets = sessions.reduce((a, s) => a + Object.values(s.log || {}).flat().filter(x => x.ok).length, 0);
+  const pr = bests(sessions).filter(b => b.up).length;
+  const badges = [
+    ['Primera vuelta', 'Completa 1 sesión', uniq, 1], ['Diez vueltas', 'Completa 10 sesiones', uniq, 10],
+    ['Medio centenar', 'Completa 50 sesiones', uniq, 50], ['Cien vueltas', 'Completa 100 sesiones', uniq, 100],
+    ['Buen ritmo', 'Racha de 2 semanas', best, 2], ['Constancia', 'Racha de 4 semanas', best, 4],
+    ['Trimestre', 'Racha de 12 semanas', best, 12], ['Me conozco', 'Haz 4 revisiones', checkins.length, 4],
+    ['Bitácora', 'Haz 12 revisiones', checkins.length, 12], ['Buena mesa', 'Registra 30 comidas', meals, 30],
+    ['Caminante', 'Cumple 14 días de pasos', steps, 14], ['Descanso serio', 'Duerme 7 h o más 14 noches', sleep, 14],
+    ['Más fuerte', 'Mejora tu marca en 3 ejercicios', pr, 3], ['Mil series', 'Completa 1,000 series', sets, 1000],
+  ].map(([name, how, v, goal]) => ({ name, how, v: Math.min(v, goal), goal, won: v >= goal }));
+  return { xp, level, from: need0, to: need1, streak, best, badges, uniq, themes: THEMES.map(([id, name, lv]) => ({ id, name, lv, open: level >= lv })) };
+}
+const need = l => 100 * (l - 1) * l / 2 + 100 * (l - 1); // 0, 200, 500, 900...
+function bests(sessions) {
+  const b = {};
+  for (const s of [...sessions].sort((a, c) => a.at - c.at)) for (const [id, log] of Object.entries(s.log || {})) for (const x of log) {
+    if (!x.ok || !+x.reps) continue;
+    const sec = EX.find(e => e.id === id)?.sec, v = +x.kg && !sec ? x.kg * (1 + x.reps / 30) : +x.reps;
+    const kind = +x.kg && !sec ? 'kg' : 'r', o = (b[id + kind] ||= { id, kind, first: v, v, x, date: s.date });
+    if (v > o.v) Object.assign(o, { v, x, date: s.date });
+  }
+  return Object.values(b).map(o => ({ ...o, up: o.v > o.first * 1.001 }));
+}
