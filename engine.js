@@ -282,14 +282,29 @@ const SLOTS = {
   5: [['d', .22], ['s', .11], ['c', .33], ['s', .11], ['n', .23]],
 };
 const SLOTNAME = { d: 'Desayuno', c: 'Comida', n: 'Cena', s: 'Colación' };
+// Comidas fijas de la persona: { id, slot, days, from, name, ing, k, p, c, f, fb, how, more, photo }
+const fixedAt = (p, date, slots) => {
+  const out = slots.map(() => null); if (p.fixedOff) return out;
+  const dw = (toDate(date).getDay() + 6) % 7;
+  for (const x of p.fixed || []) { const i = slots.findIndex(s => s[0] === x.slot); if (i >= 0 && !out[i] && x.days.includes(dw) && date >= x.from && !p.fixSkip?.[`${date}-${i}`]) out[i] = x; }
+  return out;
+};
 function dayMenu(p, date, nut, foodSwaps = {}) {
   const n = daysBetween('2026-01-05', date), slots = SLOTS[p.meals] || SLOTS[3];
   const mine = slots.map((_, i) => { const c = p.custom?.[`${date}-${i}`]; return c && Object.keys(c.ing).every(k => F[k]) && allowed(p, c) ? c : null; }); // recetas hechas con la despensa
-  const opts = slots.map(([s], i) => mine[i] ? [{ ...mine[i], slot: s, custom: true }] : mealOptions(p, s));
+  const own = fixedAt(p, date, slots).map((x, i) => { // sin calorías escritas, se supone lo que tocaba en el plan
+    if (!x || mine[i]) return null;
+    const g = Object.fromEntries(Object.entries(x.ing || {}).filter(([k]) => F[k])), blank = x.k == null, w = slots[i][1];
+    return { ...x, ing: g, g, min: 0, i, count: 1, fixed: true, blank, t: blank ? { k: nut.kcal * w, p: nut.protein * w, c: nut.carbs * w, f: nut.fat * w, fb: nut.fiber * w } : { k: x.k, p: x.p || 0, c: x.c || 0, f: x.f || 0, fb: x.fb || 0 } };
+  });
+  const opts = slots.map(([s], i) => own[i] ? [own[i]] : mine[i] ? [{ ...mine[i], slot: s, custom: true }] : mealOptions(p, s));
   const compose = pick => {
-    let kLeft = nut.kcal, pLeft = nut.protein, share = slots.reduce((a, s) => a + s[1], 0);
+    // Lo fijo se descuenta primero y el resto del día se reparte lo que queda, sin bajar de la mitad de lo normal
+    const free = slots.reduce((a, s, i) => a + (own[i] ? 0 : s[1]), 0), sum = k => own.reduce((a, m) => a + (m ? m.t[k] : 0), 0);
+    let kLeft = Math.max(nut.kcal - sum('k'), nut.kcal * free * .5), pLeft = Math.max(0, nut.protein - sum('p')), share = free;
     const meals = slots.map(([slot, w], i) => {
       const o = opts[i];
+      if (own[i]) return own[i];
       if (!o.length) { share -= w; return null; }
       const m = o[pick[i] % o.length], g = fit(m, kLeft * w / share, pLeft * w / share), t = macro(g);
       kLeft -= t.k; pLeft = Math.max(0, pLeft - t.p); share -= w;
