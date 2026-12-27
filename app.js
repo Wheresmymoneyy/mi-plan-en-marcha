@@ -416,19 +416,29 @@
     const f = () => {
       const r = Math.ceil((t.end - Date.now()) / 1000);
       if (r <= 0) {
-        stopT(); beep(1050, .5); navigator.vibrate?.([200, 100, 200]);
+        stopT(); if (t.change) toEx(t.id); beep(1050, .5); navigator.vibrate?.([200, 100, 200]);
         if (t.kind === 'work') { const b = [...document.querySelectorAll('[data-a=set]')].find(x => x.dataset.id === t.id && x.dataset.j === String(t.j)); if (b && !ui.live.log[t.id][t.j].ok) A.set(b); }
         else toast(t.next ? `Descanso terminado. ${t.next}` : 'Descanso terminado.');
         return;
       }
       if (r <= 3 && r < beeped) { beeped = r; beep(700); }
+      if (t.change && $('#nleft')) { $('#nleft').textContent = `${Math.floor(r / 60)}:${pad(r % 60)}`; }
       $('#tleft').textContent = `${Math.floor(r / 60)}:${pad(r % 60)}`;
       $('#tbar').style.width = clamp((t.end - Date.now()) / t.total / 10, 0, 100) + '%';
-      if (!shown) { shown = true; $('#tname').textContent = t.kind === 'work' ? 'Aguanta' : t.change ? 'Cambio de ejercicio' : 'Descanso'; $('#tnext').textContent = t.next || ''; $('#timer').hidden = false; document.body.classList.add('timing'); }
+      if (!shown) { shown = true; $('#tname').textContent = t.kind === 'work' ? 'Aguanta' : t.change ? 'Cambio de ejercicio' : 'Descanso'; $('#tnext').textContent = t.next || ''; $('#tpic').innerHTML = t.id ? ART.tile(ART.ex(exOf(t.id))) : ''; if (t.change && t.id && ui.live.log[t.id]) nextView(t); else { $('#timer').hidden = false; document.body.classList.add('timing'); } }
     };
     f(); iv = setInterval(f, 200);
   }
-  function stopT() { clearInterval(iv); $('#timer').hidden = true; document.body.classList.remove('timing'); if (ui.live?.t) { ui.live.t = null; keepLive(); } }
+  // Pantalla completa entre un ejercicio y el siguiente
+  function nextView(t) {
+    const L = ui.live, it = L.s.items.find(i => i.id === t.id), l = L.log[t.id], x = l.find(v => !v.ok) || l[0], ids = L.s.items.map(i => i.id), left = ids.filter(i => L.log[i].some(v => !v.ok)).length;
+    const now = DUEL ? rewards(P(), [...sessions(), { id: 'live', date: today(), at: Date.now(), log: L.log }], checkins(), days(), today()) : null, was = DUEL ? snapR() : null;
+    const foeBox = !DUEL ? '' : now.level > was.level ? `<p><b>Si guardas esta sesión, derrotas a ${foe(was.level).n}.</b></p>` : `${hp(now)}<p class="sm" style="margin-top:6px">Así quedará cuando guardes tu sesión.</p>`;
+    $('#next').innerHTML = `<div class="in"><b>Sigue el ejercicio ${ids.indexOf(t.id) + 1} de ${ids.length}</b><h1 id="nname" tabindex="-1">${esc(exName(t.id))}</h1><p class="lead">${l.length} ${l.length === 1 ? 'serie' : 'series'} de ${it.lo} a ${it.hi} ${it.sec ? 'segundos' : 'repeticiones'}${+x.kg ? `, con ${fmt(+x.kg, 1)} kg` : ''}.</p><div class="nt" id="nleft" role="timer"></div>${ART.scene(ART.ex(exOf(t.id)))}<div class="low">${foeBox || `<p>${left === 1 ? 'Es el último ejercicio.' : `Te faltan ${left} ejercicios.`}</p>`}<div class="tc"><button data-a="plus" data-v="-15">−15 s</button><button data-a="plus" data-v="15">+15 s</button><button class="pri" data-a="gonext">Empezar ya</button></div></div></div>`;
+    $('#timer').hidden = true; document.body.classList.remove('timing'); $('#next').hidden = false; document.body.style.overflow = 'hidden'; $('#nname').focus({ preventScroll: true });
+  }
+  const toEx = id => { if (ui.tab !== 'entreno') go('entreno'); const b = [...document.querySelectorAll('[data-a=rest]')].find(x => x.dataset.id === id)?.closest('.ex'); if (b) { b.style.scrollMarginTop = 'calc(12px + env(safe-area-inset-top))'; b.scrollIntoView({ block: 'start' }); } };
+  function stopT() { clearInterval(iv); $('#next').hidden = true; document.body.style.overflow = ''; $('#timer').hidden = true; document.body.classList.remove('timing'); if (ui.live?.t) { ui.live.t = null; keepLive(); } }
   // Lo que sigue: otra serie del mismo ejercicio o el primero que falte
   function after(id) {
     const L = ui.live, open = i => L.log[i].findIndex(x => !x.ok), ids = L.s.items.map(i => i.id), k = ids.indexOf(id);
@@ -564,11 +574,11 @@
       if (!x.ok) return stopT();
       const n = after(b.dataset.id); if (!n) { stopT(); return toast('Terminaste todas las series. Guarda tu sesión abajo.'); }
       const change = n.id !== b.dataset.id && !ui.live.s.superset, sec = +b.dataset.rest + (change ? 30 : 0); // cambiar de ejercicio toma un poco más
-      runT({ end: Date.now() + sec * 1000, total: sec, kind: 'rest', change, next: n.text });
+      runT({ end: Date.now() + sec * 1000, total: sec, kind: 'rest', change, id: n.id, next: n.text });
     },
     hold(b) { const x = ui.live.log[b.dataset.id][b.dataset.j], sec = +x.reps; if (!(sec > 0)) return toast('Escribe cuántos segundos.'); runT({ end: Date.now() + sec * 1000, total: sec, kind: 'work', id: b.dataset.id, j: +b.dataset.j, next: exName(b.dataset.id) }); },
     rest(b) { const it = ui.live.s.items.find(i => i.id === b.dataset.id); it.rest = clamp(it.rest + +b.dataset.v, 15, 300); const id = b.dataset.id, v = b.dataset.v; keepLive(); save('profile', '', { ...S.profile, rests: { ...S.profile.rests, [id]: it.rest } }); render(); [...document.querySelectorAll('[data-a=rest]')].find(x => x.dataset.id === id && x.dataset.v === v)?.focus({ preventScroll: true }); },
-    plus(b) { const t = ui.live?.t; if (!t) return; const v = +b.dataset.v; t.end += v * 1000; t.total = Math.max(t.total + v, 1); beeped = 99; keepLive(); }, stopt() { stopT(); },
+    plus(b) { const t = ui.live?.t; if (!t) return; const v = +b.dataset.v; t.end += v * 1000; t.total = Math.max(t.total + v, 1); beeped = 99; keepLive(); }, stopt() { stopT(); }, gonext() { const id = ui.live?.t?.id; stopT(); if (id) toEx(id); },
     quit() { if (confirm2('quit')) { stopT(); ui.live = null; keepLive(); awake(false); render(); } },
     finish() {
       const L = ui.live, ok = Object.values(L.log).flat().filter(x => x.ok).length;
