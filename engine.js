@@ -349,7 +349,7 @@ function nextLoad(it, sessions) { // progresión doble: primero repeticiones, lu
 }
 
 // ---- Recompensas: premian hábitos, nunca kilos ----
-const THEMES = [['tartan', 'Fucsia', 1], ['azul', 'Pista azul', 2], ['bosque', 'Bosque', 4], ['violeta', 'Violeta', 6], ['magenta', 'Naranja', 8]];
+const THEMES = [['tartan', 'Naranja', 1], ['azul', 'Cobalto', 2], ['bosque', 'Cian', 4], ['violeta', 'Amarillo', 6], ['magenta', 'Marino', 8]];
 function rewards(p, sessions, checkins, days, today) {
   const dayList = Object.entries(days);
   const meals = dayList.reduce((a, [, d]) => a + (d.meals || []).filter(Boolean).length, 0);

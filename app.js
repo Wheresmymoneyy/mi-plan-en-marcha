@@ -240,7 +240,7 @@
     for (let v = lo; v <= hi; v += st) g += `<line x1="40" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="0" y="${Y(v) + 5}" font-size="13" fill="var(--mut)">${v}</text>`;
     const l = c[c.length - 1];
     svg.innerHTML = g + (tg ? `<line x1="40" x2="${W}" y1="${Y(tg)}" y2="${Y(tg)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 5"/><text x="${W}" y="${Y(tg) - 7}" text-anchor="end" font-size="14" font-weight="600" fill="var(--ink)">Meta ${fmt(tg, 1)} kg</text>` : '')
-      + `<polyline points="${c.map(x => `${X(x.date)},${Y(x.weight)}`).join(' ')}" fill="none" stroke="var(--track)" stroke-width="3"/>` + c.map(x => `<circle cx="${X(x.date)}" cy="${Y(x.weight)}" r="5" fill="var(--track)" stroke="var(--bg)" stroke-width="2"><title>${nice(x.date)}: ${fmt(x.weight, 1)} kg</title></circle>`).join('')
+      + `<polyline points="${c.map(x => `${X(x.date)},${Y(x.weight)}`).join(' ')}" fill="none" stroke="var(--tx)" stroke-width="3"/>` + c.map(x => `<circle cx="${X(x.date)}" cy="${Y(x.weight)}" r="5" fill="var(--tx)" stroke="var(--bg)" stroke-width="2"><title>${nice(x.date)}: ${fmt(x.weight, 1)} kg</title></circle>`).join('')
       + `<text x="${X(l.date) + 9}" y="${Y(l.weight) + (tg && l.weight > tg ? -8 : 18)}" font-size="15" font-weight="600" fill="var(--ink)">${fmt(l.weight, 1)}</text><text x="40" y="${H - 6}" font-size="13" fill="var(--mut)">${nice(d0)}</text>${c.length > 1 ? `<text x="${X(l.date)}" y="${H - 6}" text-anchor="middle" font-size="13" fill="var(--mut)">${nice(l.date)}</text>` : ''}`;
   }
   const ro = new ResizeObserver(() => chart());
