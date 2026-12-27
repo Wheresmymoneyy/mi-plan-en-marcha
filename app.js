@@ -55,7 +55,7 @@
     ['¿Cuál es tu meta?', f => chips('goal', 'radio', Object.entries(GOALS), 'Elige la más importante ahora', 'Puedes cambiarla cuando quieras sin perder tu historial.') + `<div><label for="f-name">¿Cómo te llamas? <span class="mut">(opcional)</span></label><input id="f-name" data-f="name" maxlength="40" value="${esc(f.name)}"></div>`,
       f => f.goal ? '' : 'Elige una meta para continuar.'],
     ['Sobre ti', f => `<div class="grid">${field('age', 'Edad', 'años', 18, 90)}${field('height', 'Estatura en cm', 'cm', 130, 220)}${field('weight', 'Peso actual en kg', 'kg', 35, 250, .1)}${field('waist', 'Cintura en cm', 'cm', 45, 200, .5, true)}</div>`
-      + chips('sex', 'radio', [['h', 'Hombre'], ['m', 'Mujer'], ['x', 'Prefiero no decir']], 'Sexo para la fórmula de calorías', 'La ecuación cambia según el sexo. Si prefieres no decirlo, uso el punto medio.')
+      + chips('sex', 'radio', [['h', 'Hombre'], ['m', 'Mujer'], ['x', 'Prefiero no decir']], 'Sexo para la fórmula de calorías', 'La ecuación cambia según el sexo; los dibujos también. Si prefieres no decirlo, uso el punto medio.')
       + chips('daily', 'radio', [['sed', 'Casi todo sentado'], ['lig', 'Camino o estoy de pie a ratos'], ['act', 'De pie la mayor parte'], ['muy', 'Trabajo físico']], 'Tu día sin contar el ejercicio'),
       f => !(f.age && f.height && f.weight && f.sex) ? 'Faltan edad, estatura, peso o sexo.' : f.age < 18 ? 'Esta app calcula planes para mayores de 18 años. Si eres menor, pide un plan a tu pediatra o a un nutriólogo.' : f.age > 90 || f.height < 130 || f.height > 220 || f.weight < 35 || f.weight > 250 || (f.waist && (f.waist < 45 || f.waist > 200)) ? 'Revisa las medidas: alguna está fuera de rango.' : ''],
     ['Tu salud', () => chips('health', 'checkbox', [['sintomas', 'Dolor de pecho, desmayos o falta de aire inusual'], ['corazon', 'Enfermedad del corazón o presión alta'], ['diabetes', 'Diabetes'], ['rinon', 'Enfermedad renal'], ['embarazo', 'Embarazo o lactancia'], ['tca', 'He tenido un trastorno alimentario']], 'Marca lo que aplique', 'Si nada aplica, continúa. Estas respuestas cambian el plan para cuidarte.')
@@ -288,6 +288,7 @@
     document.documentElement.dataset.c = S.profile?.theme || 'tartan';
     document.documentElement.dataset.tab = ui.form ? 'form' : ui.tab;
     $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue(document.documentElement.dataset.tab === 'comida' ? '--c-comida' : ui.tab === 'progreso' ? '--c-progreso' : ui.tab === 'logros' ? '--c-logros' : '--track').trim();
+    ART.who = (ui.form || S.profile).sex;
     ro.disconnect();
     $('#app').innerHTML = ui.form ? formView() : VIEWS[ui.tab]() + `<nav aria-label="Secciones"><div>${[['hoy', 'Hoy'], ['entreno', 'Entreno'], ['comida', 'Comida'], ['progreso', 'Progreso'], ['logros', 'Logros']].map(([k, n]) => `<button data-a="tab" data-v="${k}" ${ui.tab === k ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</div></nav>`;
     document.querySelectorAll('summary').forEach(s => { if (open.includes(s.textContent)) s.parentElement.open = true; });
@@ -399,6 +400,7 @@
       else ui.form[k] = t.value === '' ? '' : num ? +t.value : t.value;
       if (k === 'health') ui.form.cleared = false;
       lsSet('plan-form', { form: ui.form, step: ui.step }); $('#ferr').textContent = ''; formHints();
+      if (k === 'sex') { ART.who = t.value; $('.scene').outerHTML = ART.scene('calf'); }
     } else if (d.l) { ui.live.log[d.id][d.j][d.l] = t.value; keepLive(); }
     else if (d.m) { ui.live[d.m] = t.value; keepLive(); }
     else if (d.c) ui.chk[d.c] = t.value;
