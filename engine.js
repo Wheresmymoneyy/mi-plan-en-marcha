@@ -32,7 +32,9 @@ function nutrition(p, kg = p.weight) {
   const bmr = 10 * kg + 6.25 * p.height - 5 * p.age + k;
   const base = { sed: 1.3, lig: 1.45, act: 1.6, muy: 1.75 }[p.daily] || 1.3;
   const met = { suave: 2.5, moderada: 3.5, alta: 4.5 }[p.intensity] || 3.5; // METs netos, estimación
-  const train = met * kg * (p.days.length * p.minutes / 60) / 7;
+  // En días muy largos cuenta lo que dura la sesión, no el tiempo libre
+  const weekMin = p.minutes > 75 && p.start ? weekPlan(p, p.start).days.reduce((a, d) => a + d.session.min, 0) : p.days.length * p.minutes;
+  const train = met * kg * (weekMin / 60) / 7;
   const tdee = bmr * base + train + (p.adj || 0);
   const floor = p.sex === 'h' ? 1500 : p.sex === 'm' ? 1200 : 1350;
   const notes = [];
@@ -118,13 +120,14 @@ function options(p, pat) {
 
 function strength(p, tpl, idx, block, light, min, intensity) {
   const compound = 'sq hi hp vp hr vr lu'.split(' ');
-  const warm = min <= 20 ? 3 : min <= 45 ? 5 : 8, cool = min <= 20 ? 0 : 3;
+  const warm = min <= 5 ? 1 : min <= 10 ? 2 : min <= 20 ? 3 : min <= 45 ? 5 : 8, cool = min <= 20 ? 0 : 3;
   const wantCardio = ['grasa', 'resistencia', 'salud'].includes(p.goal) && min >= 45;
-  const finisher = wantCardio ? (min >= 60 ? 15 : 10) : 0;
+  let finisher = wantCardio ? (min >= 60 ? 15 : 10) : 0;
   let sets = p.exp === 'nuevo' ? 2 : 3;
   if (intensity === 'alta' && p.exp !== 'nuevo' && min >= 45) sets = 4;
   if (intensity === 'suave') sets = 2;
   if (light) sets = Math.max(1, sets - 1);
+  if (min <= 10) sets = min <= 5 ? 1 : Math.min(2, sets);
   let rest = p.goal === 'fuerza' ? 150 : p.goal === 'musculo' || p.goal === 'recomp' ? 90 : 60;
   const superset = min <= 30; // alternar dos ejercicios ahorra descanso
   if (superset) rest = Math.min(rest, 60);
@@ -156,7 +159,16 @@ function strength(p, tpl, idx, block, light, min, intensity) {
     if (e.sec) r = [20, 45];
     items.push({ id: e.id, slot: `${idx}-${j}`, sets, lo: r[0], hi: r[1], sec: e.sec, rest: heavy ? Math.max(rest, superset ? 60 : 150) : rest, rir });
   });
-  return { type: 'S', name: tpl[0], min, warm, cool, finisher, superset, light, intensity, items };
+  // Más de 75 min: sube series y cardio hasta un tope útil; no rellena por rellenar
+  let real = min;
+  if (min > 75) {
+    const used = () => warm + cool + finisher + items.reduce((a, i) => a + i.sets * (45 + i.rest) / 60 + .5, 0);
+    const extra = items.reduce((a, i) => a + (45 + i.rest) / 60, 0);
+    if (!light && intensity !== 'suave' && sets < (p.exp === 'nuevo' ? 3 : 4) && used() + extra <= min) items.forEach(i => i.sets++);
+    if (wantCardio) finisher = clamp(finisher + Math.floor((min - used()) / 5) * 5, finisher, 30);
+    real = Math.min(min, Math.ceil(used() / 5) * 5);
+  }
+  return { type: 'S', name: tpl[0], min: real, spare: min - real, warm, cool, finisher, superset, light, intensity, items };
 }
 
 const CARDIO = { caminar: 'Caminata', correr: 'Carrera', bici: 'Bicicleta', nadar: 'Natación', casa: 'Circuito en casa' };
@@ -165,11 +177,14 @@ function cardio(p, idx, wk, light, min, intensity) {
   if ((p.avoid || []).includes('k') && ['correr', 'casa'].includes(mode)) mode = 'caminar';
   if ((p.avoid || []).includes('s') && mode === 'nadar') mode = 'caminar';
   const fl = flags(p);
-  if (fl.stop) mode = 'caminar';
-  const warm = min <= 20 ? 3 : 5, cool = min <= 20 ? 2 : 5, main = min - warm - cool;
+  const asked = min;
+  if (fl.stop) { mode = 'caminar'; min = Math.min(min, 30); } // con síntomas sin valorar, caminata suave y corta
+  const warm = min <= 5 ? 1 : min <= 10 ? 2 : min <= 20 ? 3 : 5, cool = min <= 5 ? 1 : min <= 20 ? 2 : 5, all = min - warm - cool;
+  // Tope de esfuerzo continuo según experiencia; lo que sobra se camina
+  const main = mode === 'caminar' ? all : Math.min(all, { nuevo: 40, algo: 65 }[p.exp] || 90), walk = all - main;
   const canHard = !fl.stop && !fl.condition && !light && !(p.health || []).includes('embarazo');
-  const hard = canHard && intensity === 'alta' && idx < 2 && (p.exp !== 'nuevo' || wk >= 4);
-  const mid = canHard && !hard && intensity !== 'suave' && idx === 0;
+  const hard = canHard && main >= 8 && intensity === 'alta' && idx < 2 && (p.exp !== 'nuevo' || wk >= 4);
+  const mid = canHard && !hard && main >= 10 && intensity !== 'suave' && idx === 0;
   let text, label;
   if (hard) {
     const r = clamp(Math.floor(main / 4), 2, 6), rest = main - r * 4;
@@ -181,7 +196,8 @@ function cardio(p, idx, wk, light, min, intensity) {
     text = `${r} rondas de 1 min vivo y 4 min cómodos${rest > 0 ? `, más ${rest} min cómodos al final` : ''}.`;
   } else { label = 'Ritmo cómodo'; text = `${main} min continuos a un ritmo en el que puedas conversar.`; }
   if (mode === 'casa') text += ' Alterna sentadillas, escaladores, desplazamientos laterales y marcha.';
-  return { type: 'C', name: `${CARDIO[mode]}: ${label.toLowerCase()}`, mode, min, warm, cool, text, hard, light, intensity, items: [] };
+  if (walk) text += ` Después camina ${walk} min a paso tranquilo.`;
+  return { type: 'C', name: `${CARDIO[mode]}: ${label.toLowerCase()}`, mode, min, spare: asked - min, warm, cool, text, hard, light, intensity, items: [] };
 }
 
 // Plan de la semana que contiene la fecha

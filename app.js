@@ -50,6 +50,8 @@
     return `<label><input type="${type}" name="${k}" id="f-${k}-${v}" data-f="${k}" value="${v}" ${on ? 'checked' : ''}>${t}</label>`;
   }).join('')}</div></fieldset>`;
   const field = (k, label, unit, min, max, step = 1, opt) => `<div><label for="f-${k}">${label}${opt ? ' <span class="mut">(opcional)</span>' : ''}</label><input id="f-${k}" data-f="${k}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${esc(ui.form[k])}" placeholder="${unit}"></div>`;
+  const dur = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+  const slider = (id, data, v, label) => `<div class="slide"><label for="${id}">${label}</label><output for="${id}" id="${id}-o">${dur(+v || 0)}</output><input id="${id}" ${data} type="range" min="0" max="120" step="5" value="${+v || 0}" style="--p:${(+v || 0) / 1.2}%" aria-valuetext="${dur(+v || 0)}"><div class="ends" aria-hidden="true"><span>0</span><span>30 min</span><span>1 h</span><span>1 h 30</span><span>2 h</span></div></div>`;
   const noNum = f => f.health.includes('embarazo') || f.health.includes('tca');
   const STEPS = [
     ['¿Cuál es tu meta?', f => chips('goal', 'radio', Object.entries(GOALS), 'Elige la más importante ahora', 'Puedes cambiarla cuando quieras sin perder tu historial.') + `<div><label for="f-name">¿Cómo te llamas? <span class="mut">(opcional)</span></label><input id="f-name" data-f="name" maxlength="40" value="${esc(f.name)}"></div>`,
@@ -73,13 +75,13 @@
       if (f.goal === 'musculo' && f.target <= f.weight) return 'Para ganar músculo, la meta debe ser mayor que tu peso actual.';
       return '';
     }],
-    ['Tu entrenamiento', () => chips('days', 'checkbox', DAYL.map((d, i) => [i, d[0].toUpperCase() + d.slice(1)]), '¿Qué días puedes entrenar?', 'De 2 a 6 días.')
-      + chips('minutes', 'radio', [15, 20, 30, 45, 60, 75].map(m => [m, m + ' min']), 'Tiempo por sesión')
+    ['Tu entrenamiento', f => chips('days', 'checkbox', DAYL.map((d, i) => [i, d[0].toUpperCase() + d.slice(1)]), '¿Qué días puedes entrenar?', 'De 2 a 6 días.')
+      + slider('f-minutes', 'data-f="minutes"', f.minutes, '¿Cuánto tiempo puedes hacer al día?')
       + chips('intensity', 'radio', [['suave', 'Suave'], ['moderada', 'Moderada'], ['alta', 'Alta']], 'Intensidad')
       + chips('exp', 'radio', [['nuevo', 'Empiezo o regreso'], ['algo', 'De 6 meses a 2 años'], ['avanzado', 'Más de 2 años']], 'Experiencia con fuerza')
       + chips('equip', 'checkbox', [['b', 'Bandas'], ['m', 'Mancuernas'], ['p', 'Barra de dominadas'], ['g', 'Gimnasio completo']], 'Equipo disponible', 'Sin marcar nada, el plan usa tu peso corporal.')
       + chips('cardio', 'checkbox', Object.entries(CARDIO), 'Cardio que sí harías'),
-      f => f.days.length < 2 || f.days.length > 6 ? 'Elige entre 2 y 6 días.' : !f.cardio.length ? 'Elige al menos un tipo de cardio.' : ''],
+      f => f.days.length < 2 || f.days.length > 6 ? 'Elige entre 2 y 6 días.' : !f.minutes ? 'Con 0 minutos no hay entrenamiento. Mueve la barra: 5 minutos ya sirven para empezar.' : !f.cardio.length ? 'Elige al menos un tipo de cardio.' : ''],
     ['Tu comida', () => chips('diet', 'radio', [['omni', 'Como de todo'], ['vegetariano', 'Vegetariana'], ['vegano', 'Vegana']], 'Tipo de alimentación')
       + chips('allergy', 'checkbox', [['huevo', 'Huevo'], ['lacteos', 'Lácteos'], ['gluten', 'Gluten'], ['pescado', 'Pescado y mariscos'], ['nueces', 'Nueces y almendras'], ['cacahuate', 'Cacahuate'], ['soya', 'Soya']], 'Alergias o alimentos que evitas', 'El menú excluye estos ingredientes. Con alergia grave, revisa siempre las etiquetas.')
       + chips('meals', 'radio', [[3, '3 comidas'], [4, '3 y una colación'], [5, '3 y dos colaciones']], 'Comidas al día')
@@ -163,7 +165,7 @@
     if (!pl.days.some(x => x.date >= t)) pl = weekPlan(p, addDays(monday(t), 7)); // la semana ya terminó: muestra la siguiente
     const date = ui.day && pl.days.some(x => x.date === ui.day) ? ui.day : (pl.days.find(x => x.date === t) || pl.days.find(x => x.date > t && !doneOn(x.date)) || pl.days[pl.days.length - 1]).date;
     const o = pl.days.find(x => x.date === date);
-    return { p, pl, o, s: ui.min || ui.int ? build(p, o, pl.wk, pl.block, pl.light, ui.min || p.minutes, ui.int || pl.intensity) : o.session };
+    return { p, pl, o, s: ui.min || ui.int ? build(p, o, pl.wk, pl.block, pl.light, ui.min || p.minutes || 5, ui.int || pl.intensity) : o.session };
   }
   const exOf = id => EX.find(e => e.id === id) || { id, name: id.replace(/^x:/, ''), pat: 'bi' }; // x: ejercicio escrito a mano
   const exName = id => exOf(id).name;
@@ -182,14 +184,14 @@
   function entreno() {
     if (ui.act) return actView();
     if (ui.live) return liveView();
-    const { p, pl, o, s } = current(), fl = flags(p), v = volume(pl);
+    const { p, pl, o, s } = current(), fl = flags(p), v = volume(pl), off = ui.min === 0;
     const mon = monday(o.date);
     const week = DAY.map((l, i) => { const x = pl.days.find(z => z.dw === i), dt = addDays(mon, i), dn = doneOn(dt);
       return `<button data-a="day" data-v="${dt}" ${x ? '' : 'disabled'} class="${dn ? 'done' : ''} ${x && dt === o.date ? 'sel' : ''}" aria-label="${DAYL[i]}: ${dn ? 'completado' : x ? x.session.name : 'descanso'}"><span>${l}</span><b>${+dt.slice(8)}</b><small>${dn ? 'Hecho' : x ? (x.kind === 'S' ? 'Fuerza' : 'Cardio') : ''}</small></button>`; }).join('');
-    return `<header class="big-h"><div class="in">${top(`Semana ${pl.wk + 1}`)}<h1>${s.name}</h1><p style="margin-top:8px">${DAYL[o.dw][0].toUpperCase() + DAYL[o.dw].slice(1)} ${nice(o.date)}. ${s.min} min, intensidad ${s.intensity}.${pl.light ? ' Semana ligera: menos series para llegar con energía al siguiente bloque.' : ''}</p><div class="cta"><button class="pri" data-a="start">Empezar</button></div>${ART.scene(ART.session(s))}</div></header>
+    return `<header class="big-h"><div class="in">${top(`Semana ${pl.wk + 1}`)}<h1>${off ? 'Sin sesión' : s.name}</h1><p style="margin-top:8px">${DAYL[o.dw][0].toUpperCase() + DAYL[o.dw].slice(1)} ${nice(o.date)}.${off ? '' : ` ${s.min} min, intensidad ${s.intensity}.`}${pl.light && !off ? ' Semana ligera: menos series para llegar con energía al siguiente bloque.' : ''}</p>${off ? '' : '<div class="cta"><button class="pri" data-a="start">Empezar</button></div>'}${ART.scene(off ? 'rest' : ART.session(s))}</div></header>
     <main class="in"><section class="stack">${wide('act', 'Hice otro ejercicio', 'Regístralo aunque no esté en tu plan. También cuenta.', 'run')}<div class="week">${week}</div>
-      <div class="grid"><div><label for="omin">Tiempo que tienes</label><select id="omin" data-o="min">${[15, 20, 30, 45, 60, 75].map(m => `<option ${m === s.min ? 'selected' : ''} value="${m}">${m} min</option>`).join('')}</select></div><div><label for="oint">Intensidad de hoy</label><select id="oint" data-o="int" ${fl.stop ? 'disabled' : ''}>${['suave', 'moderada', ...(fl.condition ? [] : ['alta'])].map(m => `<option ${m === s.intensity ? 'selected' : ''} value="${m}">${m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></div></div><p class="mut sm">Cambia estos valores solo para esta sesión. Tu plan base queda igual.</p></section>
-      <section><h2>Qué vas a hacer</h2><p style="margin:10px 0 14px"><b>Calentamiento, ${s.warm} min.</b> ${s.type === 'S' ? 'Movilidad y una serie ligera del primer ejercicio.' : 'Empieza muy suave y sube poco a poco.'}</p>
+      ${slider('omin', 'data-o="min"', ui.min ?? p.minutes, 'Tiempo que tienes')}${off ? '<p class="note">Con 0 minutos no hay sesión para este día. Si te haces un hueco, mueve la barra: 5 minutos también cuentan.</p>' : s.spare >= 5 ? `<p class="note">Elegiste ${dur(ui.min ?? p.minutes)}, pero ${fl.stop ? `por ahora conviene caminar solo ${dur(s.min)}, hasta que te valore un médico.` : `esta sesión queda completa en unos ${dur(s.min)}. Hacer más series aporta poco y cuesta recuperarse. Usa lo que sobra para descansar con calma, hacer movilidad o caminar.`}</p>` : ''}<div class="grid"><div><label for="oint">Intensidad de hoy</label><select id="oint" data-o="int" ${fl.stop ? 'disabled' : ''}>${['suave', 'moderada', ...(fl.condition ? [] : ['alta'])].map(m => `<option ${m === s.intensity ? 'selected' : ''} value="${m}">${m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></div></div><p class="mut sm">Cambia estos valores solo para esta sesión. Tu plan base queda igual.</p></section>
+      <section${off ? ' hidden' : ''}><h2>Qué vas a hacer</h2><p style="margin:10px 0 14px"><b>Calentamiento, ${s.warm} min.</b> ${s.type === 'S' ? 'Movilidad y una serie ligera del primer ejercicio.' : 'Empieza muy suave y sube poco a poco.'}</p>
       ${s.type === 'S' ? (s.superset ? '<p class="note">Alterna los ejercicios de dos en dos para ahorrar descanso.</p><br>' : '') + s.items.map(it => { const e = EX.find(x => x.id === it.id), nx = nextLoad(it, sessions()); return `<div class="ex pic"><div class="thumb">${ART.tile(ART.pat(e.pat))}</div><div><div class="row sp" style="align-items:start"><div><h3>${e.name}</h3><p>${it.sets} ${it.sets > 1 ? 'series' : 'serie'} de ${it.lo} a ${it.hi} ${it.sec ? 'segundos' : 'repeticiones'}. Descansa ${it.rest} s.</p></div><button data-a="swap" data-slot="${it.slot}" data-id="${it.id}" aria-label="Cambiar ${e.name}">Cambiar</button></div><p class="mut" style="margin-top:4px">${e.cue}</p><p class="sm" style="margin-top:4px">${nx.tip} ${vid(e)}</p></div></div>`; }).join('')
         + `<p class="ex"><b>Esfuerzo.</b> Termina cada serie sintiendo que podrías hacer ${s.items[0]?.rir} ${s.items[0]?.rir === 1 ? 'repetición' : 'repeticiones'} más con buena técnica.</p>` + (s.finisher ? `<p class="ex"><b>Cierre de cardio, ${s.finisher} min.</b> A un ritmo en el que puedas conversar.</p>` : '')
         : `<p class="ex">${s.text}</p>`}
@@ -507,6 +509,10 @@
     else if (d.m) { ui.live[d.m] = t.value; keepLive(); }
     else if (d.c) ui.chk[d.c] = t.value;
   });
+  document.addEventListener('input', e => { // la etiqueta sigue al dedo
+    const t = e.target; if (t.type !== 'range') return;
+    $('#' + t.id + '-o').textContent = dur(+t.value); t.style.setProperty('--p', t.value / 1.2 + '%'); t.setAttribute('aria-valuetext', dur(+t.value));
+  });
   document.addEventListener('change', async e => {
     const t = e.target, d = t.dataset;
     if (t.id === 'e-file') { const f = t.files[0]; if (!f) return; try { ui.eat.photo = await Photos.shrink(f); render(); } catch { $('#eerr').textContent = 'No pude abrir esa imagen. Prueba con otra.'; } }
@@ -514,7 +520,7 @@
     else if (d.act === 'name') $('.scene').outerHTML = ART.scene(actArt(t.value));
     else if (d.add) { if (t.value) { const y = scrollY; ui.eat.items.push({ v: t.value, q: 1 }); render(); scrollTo(0, y); } }
     else if (d.q) { const y = scrollY; ui.eat.items[+d.q].q = +t.value; render(); scrollTo(0, y); }
-    else if (d.o) { ui[d.o] = d.o === 'min' ? +t.value : t.value; render(); }
+    else if (d.o) { ui[d.o] = d.o === 'min' ? +t.value : t.value; const id = t.type === 'range' && t.id; render(); if (id) $('#' + id).focus({ preventScroll: true }); }
     else if (d.day) { const R = snapR(), v = t.value === '' ? null : clamp(+t.value || 0, 0, +t.max); saveDay(today(), { [d.day]: v }); const m = levelUp(R); render(); if (m !== '+0 puntos.') toast(m.replace(/\+-\d+ puntos\./, 'Registro actualizado.')); }
   });
   boot();
