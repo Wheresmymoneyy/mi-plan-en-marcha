@@ -106,13 +106,16 @@ fieldset{border:0;margin:0;padding:0}legend{font-weight:600;padding:0;margin-bot
 details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;font-weight:600;min-height:28px}
 #toast{position:fixed;inset:auto 16px calc(78px + env(safe-area-inset-bottom));margin:auto;width:fit-content;max-width:92vw;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:6px;font-weight:600;z-index:9}
 #timer{position:fixed;inset:auto 0 calc(60px + env(safe-area-inset-bottom));background:var(--bib);color:#0F172A;z-index:6;padding:8px 16px}
+#timer{padding:12px 0;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #0008}.tl{display:flex;justify-content:space-between;align-items:center;gap:14px}.tl span{display:block;font-size:15px;line-height:1.25}#tname{font:700 21px/1.1 "Barlow Condensed",sans-serif}#tleft{flex:none;font:700 56px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.tb{height:10px;border-radius:5px;background:#0F172A33;overflow:hidden;margin:8px 0 10px}.tb i{display:block;height:100%;background:#0F172A;border-radius:5px}.tc{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.timing{padding-bottom:calc(260px + env(safe-area-inset-bottom))}
+.rest{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:15px}.rest button{min-height:44px;width:44px;padding:0;font-size:20px}.rest b{min-width:38px;text-align:center}.hab{display:grid;grid-template-columns:48px 1fr;gap:14px;align-items:center}.hab .ck{width:48px;height:48px}
 #timer button{border-color:#0F172A80}
 svg text{font-family:Barlow,sans-serif}
 @media(min-width:860px){header .scene{position:absolute;right:max(16px,3vw);bottom:0;width:46%}header .in{min-height:270px}header h1,header p,header .facts{max-width:50%}.cta+.scene{margin:0}.two{grid-template-columns:1fr 1fr;gap:48px}}
 @media(max-width:420px){.bar{grid-template-columns:96px 1fr 54px}.set{grid-template-columns:50px 1fr 1fr 58px}}
 </style></head><body>
 <div id="app"><header><div class="in"><h1>Mi plan en marcha</h1><p id="boot" style="margin-top:10px">Abriendo tu registro…</p></div></header></div>
-<div id="timer" hidden><div class="in row sp"><b class="num" id="tleft"></b><div class="row"><button data-a="plus">+15 s</button><button data-a="stopt">Saltar</button></div></div></div>
+<div id="timer" hidden><div class="in"><div class="tl"><div><b id="tname"></b><span id="tnext"></span></div><b class="num" id="tleft" role="timer"></b></div><div class="tb"><i id="tbar"></i></div><div class="tc"><button data-a="plus" data-v="-15">−15 s</button><button data-a="plus" data-v="15">+15 s</button><button data-a="stopt">Saltar</button></div></div></div>
 <div id="toast" role="status" hidden></div>
 <script src="data.js"></script><script src="engine.js"></script><script src="pantry.js"></script><script src="extra.js"></script><script src="art.js"></script><script src="app.js"></script>
 </body></html>

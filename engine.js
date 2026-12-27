@@ -9,7 +9,7 @@ const dow = s => (toDate(s).getDay() + 6) % 7; // lunes = 0
 const monday = s => addDays(s, -dow(s));
 
 const GOALS = {
-  grasa: 'Perder grasa', recomp: 'Recomponer el cuerpo', musculo: 'Ganar músculo',
+  grasa: 'Perder grasa', recomp: 'Bajar grasa y subir músculo', musculo: 'Ganar músculo',
   fuerza: 'Ganar fuerza', resistencia: 'Mejorar resistencia', salud: 'Salud y energía',
 };
 
@@ -51,7 +51,10 @@ function nutrition(p, kg = p.weight) {
       limited = need > cap + 1;
       delta = -clamp(need, Math.min(200, cap), cap);
     }
-  } else if (p.goal === 'recomp') delta = B >= 25 ? -tdee * .08 : 0;
+  } else if (p.goal === 'recomp') { // recorte pequeño; con enfoque en grasa también desde IMC 22
+    const fat = (p.focus || []).some(x => x === 'cara' || x === 'abdomen');
+    delta = B >= 25 ? -tdee * (fat ? .1 : .08) : fat && B >= 22 ? -tdee * .07 : 0;
+  }
   else if (p.goal === 'musculo') {
     const cap = tdee * .1;
     if (p.target && gap <= .2) notes.push('Llegaste a tu peso meta: el plan pasa a mantenimiento.');
@@ -319,9 +322,9 @@ function qty(k, g) {
   const n = g / f.u[0], w = Math.floor(n), h = n % 1 ? '½' : '';
   return `${w || ''}${h && w ? ' ' : ''}${h} ${n > 1 ? f.u[2] : f.u[1]}`;
 }
-function shopping(p, from, nut, sw) {
+function shopping(p, from, nut, sw, len = 7) {
   const t = {};
-  for (let i = 0; i < 7; i++) for (const m of dayMenu(p, addDays(from, i), nut, sw).meals) for (const [k, g] of Object.entries(m.g)) t[k] = (t[k] || 0) + g;
+  for (let i = 0; i < len; i++) for (const m of dayMenu(p, addDays(from, i), nut, sw).meals) for (const [k, g] of Object.entries(m.g)) t[k] = (t[k] || 0) + g;
   const by = {};
   for (const [k, g] of Object.entries(t)) (by[F[k].g] ||= []).push([k, g]);
   return by;
@@ -366,6 +369,22 @@ function nextLoad(it, sessions) { // progresión doble: primero repeticiones, lu
 
 // ---- Recompensas: premian hábitos, nunca kilos ----
 const THEMES = [['tartan', 'Naranja', 1], ['azul', 'Cobalto', 2], ['bosque', 'Cian', 4], ['violeta', 'Amarillo', 6], ['magenta', 'Marino', 8]];
+// Peso movido en una sesión: kilos por repeticiones de las series hechas
+function moved(log) {
+  let kg = 0, sets = 0, body = 0;
+  for (const [id, l] of Object.entries(log || {})) for (const x of l) if (x.ok) { sets++; const sec = EX.find(e => e.id === id)?.sec; if (+x.kg > 0 && !sec) kg += x.kg * x.reps; else body++; }
+  return { kg: Math.round(kg), sets, pts: Math.min(40, Math.floor(kg / 100) + body) }; // 1 punto por 100 kg o por serie sin peso, con tope
+}
+// Marcas mejoradas en una sesión frente a todas las anteriores
+function records(s, before) {
+  const best = l => Math.max(0, ...l.filter(x => x.ok && +x.kg > 0).map(x => x.kg * (1 + x.reps / 30)));
+  return Object.entries(s.log || {}).filter(([id, l]) => { const v = best(l), old = Math.max(0, ...before.map(b => best(b.log?.[id] || []))); return old && v > old * 1.001; }).map(([id]) => id);
+}
+function liftPoints(sessions) { // por día, para que partir una sesión en dos no dé más
+  const day = {}, list = [...sessions].sort((a, b) => a.at - b.at);
+  list.forEach((s, i) => { const d = (day[s.date] ||= { m: 0, r: 0 }); d.m += moved(s.log).pts; d.r += records(s, list.slice(0, i)).length * 10; });
+  return Object.values(day).reduce((a, d) => a + Math.min(40, d.m) + Math.min(20, d.r), 0);
+}
 function rewards(p, sessions, checkins, days, today) {
   const dayList = Object.entries(days);
   const meals = dayList.reduce((a, [, d]) => a + Math.min(6, (d.meals || []).filter(Boolean).length + (d.extras || []).filter(x => x.rep == null).length), 0); // cuenta lo de la app y lo registrado aparte
@@ -373,7 +392,8 @@ function rewards(p, sessions, checkins, days, today) {
   const sleep = dayList.filter(([, x]) => x.sleep >= 7).length;
   const uniq = new Set(sessions.map(s => s.date)).size;
   const plus = new Set(sessions.filter(s => s.extra && sessions.some(o => o !== s && o.date === s.date)).map(s => s.date)).size; // actividad además de la sesión
-  const xp = uniq * 50 + plus * 20 + checkins.length * 40 + meals * 5 + steps * 15 + sleep * 5;
+  const habits = dayList.reduce((a, [, x]) => a + Math.min(4, (x.habits || []).length), 0);
+  const xp = liftPoints(sessions) + habits * 5 + uniq * 50 + plus * 20 + checkins.length * 40 + meals * 5 + steps * 15 + sleep * 5;
   let level = 1; while (xp >= need(level + 1)) level++;
   const need0 = need(level), need1 = need(level + 1);
   // Racha semanal: vale completar todas las sesiones menos una
