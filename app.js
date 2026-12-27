@@ -131,7 +131,7 @@
     const c = checkins(), last = c.length ? c[c.length - 1].date : S.profile.start;
     return daysBetween(last, today()) >= (S.profile.every || 7);
   }
-  const doneOn = d => sessions().find(s => s.date === d);
+  const doneOn = d => sessions().find(s => s.date === d && !s.extra);
 
   function hoy() {
     const p = P(), t = today(), pl = weekPlan(p, t), fl = flags(p), wk = pl.wk, sg = stepsGoal(p, wk);
@@ -150,6 +150,7 @@
       ${due() ? `<section class="row sp"><div><h2>Toca revisión</h2><p>${fl.noNumbers ? 'Cuéntame cómo te sientes' : 'Registra tu peso y cómo te sientes'} para ajustar el plan.</p></div><button class="pri" data-a="check">Hacer revisión</button></section>` : ''}
       ${review ? '<section class="row sp"><div><h2>Pasaron 4 semanas</h2><p>Confirma tu meta, tus horarios y tu tiempo disponible.</p></div><button class="pri" data-a="edit">Repasar formulario</button></section>' : ''}
       <section class="bans">${go2('entreno', 'lift', 'Entrenos', `${done} de ${pl.days.length} esta semana`, done / pl.days.length)}${go2('comida', 'c', 'Comida', `${mealsDone} de ${menu.meals.length} hoy`, mealsDone / menu.meals.length)}${go2('progreso', 'climb', 'Progreso', p.goal === 'grasa' || p.goal === 'musculo' ? GOALS[p.goal] : 'Tus marcas')}${go2('logros', 'cheer', 'Logros', `Nivel ${R.level}, racha de ${R.streak}`, (R.xp - R.from) / (R.to - R.from))}</section>
+      <section class="row"><button data-a="eat">Comí otra cosa</button><button data-a="act">Hice otro ejercicio</button></section>
       <section class="two"><div><h2>Registro de hoy</h2><div class="grid" style="margin-top:14px"><div><label for="steps">Pasos</label><input id="steps" data-day="steps" type="number" inputmode="numeric" min="0" max="80000" value="${d.steps ?? ''}" placeholder="Meta: ${fmt(sg)}"></div><div><label for="sleep">Horas de sueño</label><input id="sleep" data-day="sleep" type="number" inputmode="decimal" min="0" max="16" step=".5" value="${d.sleep ?? ''}" placeholder="Meta: 7 o más"></div></div></div>
       <div><h2>Comidas de hoy</h2>${menu.meals.map(m => `<div class="row" style="flex-wrap:nowrap;margin-top:10px"><button class="ck" style="width:46px;flex:none" data-a="ate" data-d="${t}" data-i="${m.i}" aria-pressed="${!!d.meals?.[m.i]}" aria-label="Marcar ${esc(m.name)}">${d.meals?.[m.i] ? 'Sí' : ''}</button><span><b>${SLOTNAME[m.slot]}.</b> ${m.name}</span></div>`).join('')}<button class="txt" data-a="tab" data-v="comida">Ver cantidades y recetas</button></div></section>
     </main>`;
@@ -164,16 +165,29 @@
     const o = pl.days.find(x => x.date === date);
     return { p, pl, o, s: ui.min || ui.int ? build(p, o, pl.wk, pl.block, pl.light, ui.min || p.minutes, ui.int || pl.intensity) : o.session };
   }
-  const exName = id => EX.find(e => e.id === id)?.name || id;
+  const exOf = id => EX.find(e => e.id === id) || { id, name: id.replace(/^x:/, ''), pat: 'bi' }; // x: ejercicio escrito a mano
+  const exName = id => exOf(id).name;
   const vid = e => `<a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('técnica ' + e.name)}">Buscar técnica en video</a>`;
+  // ---- Otra actividad ----
+  const actArt = n => /camin|sender/i.test(n) ? 'walk' : /yoga|pilates|estira/i.test(n) ? 'rest' : /pesa|crossfit|box/i.test(n) ? 'curl' : /escal/i.test(n) ? 'climb' : /remo/i.test(n) ? 'row' : 'run';
+  const wide = (a, t, s, art, c = '') => `<button class="ban wide ${c}" data-a="${a}"><span><b>${t}</b><small>${s}</small></span>${ART.tile(art)}</button>`;
+  function actView() {
+    const A = ui.act, planned = weekPlan(P(), A.date).days.some(x => x.date === A.date) && !doneOn(A.date);
+    return `<header><div class="in"><div class="top"><b>Otro ejercicio</b><button data-a="unact">Cancelar</button></div><h1>¿Qué hiciste?</h1><p class="lead">Cuenta para tu semana, tu racha y tus puntos.</p>${ART.scene(actArt(A.name))}</div></header>
+    <main class="in"><section class="stack" style="gap:22px"><div><label for="a-name">Actividad</label><input id="a-name" data-act="name" maxlength="50" value="${esc(A.name)}" placeholder="Escribe cualquiera: fútbol, baile, escalada…" list="acts" autocomplete="off"><datalist id="acts">${ACTS.map(a => `<option value="${a}">`).join('')}</datalist></div>
+      <div class="grid"><div><label for="a-min">Minutos</label><input id="a-min" data-act="min" type="number" inputmode="numeric" min="5" max="600" value="${esc(A.min)}"></div><div><label for="a-rpe">Esfuerzo</label><select id="a-rpe" data-act="rpe">${[[2, 'Muy ligero'], [4, 'Ligero'], [6, 'Moderado'], [8, 'Fuerte'], [10, 'Máximo']].map(([v, n]) => `<option value="${v}" ${+A.rpe === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div><label for="a-km">Distancia en km <span class="mut">(opcional)</span></label><input id="a-km" data-act="km" type="number" inputmode="decimal" min="0" max="500" step=".1" value="${esc(A.km)}"></div><div><label for="a-date">Fecha</label><input id="a-date" data-act="date" type="date" min="${addDays(today(), -30)}" max="${today()}" value="${A.date}"></div></div>
+      ${planned ? `<fieldset><legend>Ese día tienes sesión en tu plan</legend><div class="chips">${[['no', 'Esto la reemplaza'], ['si', 'Es adicional']].map(([v, t]) => `<label><input type="radio" name="ax" id="ax-${v}" data-act="extra" value="${v}" ${A.extra === v ? 'checked' : ''}>${t}</label>`).join('')}</div></fieldset>` : ''}
+      <div><label for="a-note">Detalles <span class="mut">(opcional)</span></label><textarea id="a-note" data-act="note" rows="3" maxlength="400" placeholder="Ejercicios, series, cómo te sentiste…">${esc(A.note)}</textarea></div><p class="err" id="aerr" role="alert"></p><div><button class="pri" data-a="saveact">Guardar actividad</button></div></section></main>`;
+  }
   function entreno() {
+    if (ui.act) return actView();
     if (ui.live) return liveView();
     const { p, pl, o, s } = current(), fl = flags(p), v = volume(pl);
     const mon = monday(o.date);
     const week = DAY.map((l, i) => { const x = pl.days.find(z => z.dw === i), dt = addDays(mon, i), dn = doneOn(dt);
       return `<button data-a="day" data-v="${dt}" ${x ? '' : 'disabled'} class="${dn ? 'done' : ''} ${x && dt === o.date ? 'sel' : ''}" aria-label="${DAYL[i]}: ${dn ? 'completado' : x ? x.session.name : 'descanso'}"><span>${l}</span><b>${+dt.slice(8)}</b><small>${dn ? 'Hecho' : x ? (x.kind === 'S' ? 'Fuerza' : 'Cardio') : ''}</small></button>`; }).join('');
     return `<header class="big-h"><div class="in">${top(`Semana ${pl.wk + 1}`)}<h1>${s.name}</h1><p style="margin-top:8px">${DAYL[o.dw][0].toUpperCase() + DAYL[o.dw].slice(1)} ${nice(o.date)}. ${s.min} min, intensidad ${s.intensity}.${pl.light ? ' Semana ligera: menos series para llegar con energía al siguiente bloque.' : ''}</p><div class="cta"><button class="pri" data-a="start">Empezar</button></div>${ART.scene(ART.session(s))}</div></header>
-    <main class="in"><section class="stack"><div class="week">${week}</div>
+    <main class="in"><section class="stack">${wide('act', 'Hice otro ejercicio', 'Regístralo aunque no esté en tu plan. También cuenta.', 'run')}<div class="week">${week}</div>
       <div class="grid"><div><label for="omin">Tiempo que tienes</label><select id="omin" data-o="min">${[15, 20, 30, 45, 60, 75].map(m => `<option ${m === s.min ? 'selected' : ''} value="${m}">${m} min</option>`).join('')}</select></div><div><label for="oint">Intensidad de hoy</label><select id="oint" data-o="int" ${fl.stop ? 'disabled' : ''}>${['suave', 'moderada', ...(fl.condition ? [] : ['alta'])].map(m => `<option ${m === s.intensity ? 'selected' : ''} value="${m}">${m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></div></div><p class="mut sm">Cambia estos valores solo para esta sesión. Tu plan base queda igual.</p></section>
       <section><h2>Qué vas a hacer</h2><p style="margin:10px 0 14px"><b>Calentamiento, ${s.warm} min.</b> ${s.type === 'S' ? 'Movilidad y una serie ligera del primer ejercicio.' : 'Empieza muy suave y sube poco a poco.'}</p>
       ${s.type === 'S' ? (s.superset ? '<p class="note">Alterna los ejercicios de dos en dos para ahorrar descanso.</p><br>' : '') + s.items.map(it => { const e = EX.find(x => x.id === it.id), nx = nextLoad(it, sessions()); return `<div class="ex pic"><div class="thumb">${ART.tile(ART.pat(e.pat))}</div><div><div class="row sp" style="align-items:start"><div><h3>${e.name}</h3><p>${it.sets} ${it.sets > 1 ? 'series' : 'serie'} de ${it.lo} a ${it.hi} ${it.sec ? 'segundos' : 'repeticiones'}. Descansa ${it.rest} s.</p></div><button data-a="swap" data-slot="${it.slot}" data-id="${it.id}" aria-label="Cambiar ${e.name}">Cambiar</button></div><p class="mut" style="margin-top:4px">${e.cue}</p><p class="sm" style="margin-top:4px">${nx.tip} ${vid(e)}</p></div></div>`; }).join('')
@@ -181,16 +195,17 @@
         : `<p class="ex">${s.text}</p>`}
       ${s.cool ? `<p class="ex"><b>Enfriamiento, ${s.cool} min.</b> Baja el ritmo y respira.</p>` : ''}<p class="warn" style="margin-top:8px">Detente si sientes dolor de pecho, mareo o dolor agudo.</p></section>
       <section class="two"><div><h2>Series por músculo esta semana</h2>${v.muscles.length ? v.muscles.map(([m, n]) => `<div class="bar"><span>${m}</span><i><b style="width:${Math.min(100, n / 20 * 100)}%"></b></i><span class="num">${fmt(n, 1)}</span></div>`).join('') + '<p class="mut sm" style="margin-top:12px">Para crecer, la referencia ronda 10 por músculo. Con menos también se gana fuerza y salud. Los músculos que solo ayudan cuentan media serie.</p>' : '<p style="margin-top:8px">Esta semana no hay sesiones de fuerza.</p>'}</div>
-      <div><h2>Cardio de la semana</h2><span class="big" style="margin-top:12px">${v.aerobic} min</span><p>${v.aerobic >= 150 ? 'Tu plan ya cubre los 150 minutos semanales que recomienda la OMS.' : `La OMS recomienda al menos 150 minutos semanales. Completa los ${150 - v.aerobic} restantes con caminata a paso vivo, por ejemplo ${Math.ceil((150 - v.aerobic) / 7)} min al día.`}</p></div></section>
+      <div><h2>Cardio de la semana</h2><span class="big" style="margin-top:12px">${v.aerobic} min</span><p>${v.aerobic >= 150 ? 'Tu plan ya cubre los 150 minutos semanales que recomienda la OMS.' : `La OMS recomienda al menos 150 minutos semanales. Completa los ${150 - v.aerobic} restantes con caminata a paso vivo, por ejemplo ${Math.ceil((150 - v.aerobic) / 7)} min al día.`}</p>${(() => { const x = sessions().filter(s => s.type === 'X' && s.date >= mon && s.date <= addDays(mon, 6)).reduce((a, s) => a + s.min, 0); return x ? `<p style="margin-top:10px"><b>Además registraste ${x} min de otras actividades esta semana.</b></p>` : ''; })()}</div></section>
       ${history()}</main>`;
   }
-  const history = () => { const l = sessions().sort((a, b) => b.at - a.at).slice(0, 12); return l.length ? `<section><h2>Historial</h2>${l.map(s => `<details><summary>${nice(s.date)}. ${esc(s.name)}</summary><p style="margin-top:8px">${s.min} min${s.rpe ? `, esfuerzo ${s.rpe} de 10` : ''}.</p>${Object.entries(s.log || {}).map(([id, x]) => { const k = x.filter(y => y.ok); return k.length ? `<p class="sm">${exName(id)}: ${k.map(y => `${+y.kg ? fmt(y.kg, 1) + ' kg × ' : ''}${esc(y.reps)}`).join(', ')}</p>` : ''; }).join('')}<button class="txt" data-a="dels" data-v="${esc(s.id)}">${ui.ask === s.id ? 'Toca otra vez para borrar' : 'Borrar sesión'}</button></details>`).join('')}</section>` : ''; };
+  const history = () => { const l = sessions().sort((a, b) => b.at - a.at).slice(0, 12); return l.length ? `<section><h2>Historial</h2>${l.map(s => `<details><summary>${nice(s.date)}. ${esc(s.name)}</summary><p style="margin-top:8px">${s.min} min${s.km ? `, ${fmt(s.km, 1)} km` : ''}${s.rpe ? `, esfuerzo ${s.rpe} de 10` : ''}.${s.extra ? ' Actividad adicional.' : ''}</p>${s.note ? `<p>${esc(s.note)}</p>` : ''}${Object.entries(s.log || {}).map(([id, x]) => { const k = x.filter(y => y.ok); return k.length ? `<p class="sm">${esc(exName(id))}: ${k.map(y => `${+y.kg ? fmt(y.kg, 1) + ' kg × ' : ''}${esc(y.reps)}`).join(', ')}</p>` : ''; }).join('')}<button class="txt" data-a="dels" data-v="${esc(s.id)}">${ui.ask === s.id ? 'Toca otra vez para borrar' : 'Borrar sesión'}</button></details>`).join('')}</section>` : ''; };
 
   function liveView() {
     const L = ui.live, s = L.s;
     return `<header><div class="in"><div class="top"><b>Sesión en curso</b><button data-a="quit">${ui.ask === 'quit' ? 'Toca otra vez para descartar' : 'Descartar'}</button></div><h1>${s.name}</h1><p style="margin-top:8px">Calienta ${s.warm} min. ${s.type === 'S' ? 'Marca cada serie al terminarla y el descanso empieza solo.' : ''}</p>${s.type === 'C' ? ART.scene(ART.session(s)) : ''}</div></header>
-    <main class="in"><section>${s.type === 'S' ? s.items.map(it => `<div class="ex"><div class="thumb" style="float:right;margin-left:12px">${ART.tile(ART.pat(EX.find(e => e.id === it.id).pat))}</div><h3>${exName(it.id)}</h3><p class="mut sm">${it.lo} a ${it.hi} ${it.sec ? 'segundos' : 'repeticiones'}, deja ${it.rir} en reserva.</p>
-      ${L.log[it.id].map((x, j) => `<div class="set"><span style="padding-bottom:12px">Serie ${j + 1}</span><label class="sm">Peso, kg<input id="kg-${it.id}-${j}" data-l="kg" data-id="${it.id}" data-j="${j}" type="number" inputmode="decimal" min="0" max="500" step=".5" value="${esc(x.kg)}"></label><label class="sm">${it.sec ? 'Segundos' : 'Reps'}<input id="rp-${it.id}-${j}" data-l="reps" data-id="${it.id}" data-j="${j}" type="number" inputmode="numeric" min="0" max="600" value="${esc(x.reps)}"></label><button class="ck" data-a="set" data-id="${it.id}" data-j="${j}" data-rest="${it.rest}" aria-pressed="${!!x.ok}" aria-label="Serie ${j + 1} de ${exName(it.id)}">${x.ok ? 'Hecha' : 'Listo'}</button></div>`).join('')}</div>`).join('') + (s.finisher ? `<p class="ex"><b>Cierre de cardio:</b> ${s.finisher} min a ritmo cómodo.</p>` : '') : `<p style="font-size:19px">${s.text}</p>`}</section>
+    <main class="in"><section>${s.type === 'S' ? s.items.map(it => `<div class="ex"><div class="thumb" style="float:right;margin-left:12px">${ART.tile(ART.pat(exOf(it.id).pat))}</div><h3>${esc(exName(it.id))}</h3><p class="mut sm">${it.lo} a ${it.hi} ${it.sec ? 'segundos' : 'repeticiones'}, deja ${it.rir} en reserva.</p>
+      ${L.log[it.id].map((x, j) => `<div class="set"><span style="padding-bottom:12px">Serie ${j + 1}</span><label class="sm">Peso, kg<input id="kg-${it.id}-${j}" data-l="kg" data-id="${it.id}" data-j="${j}" type="number" inputmode="decimal" min="0" max="500" step=".5" value="${esc(x.kg)}"></label><label class="sm">${it.sec ? 'Segundos' : 'Reps'}<input id="rp-${it.id}-${j}" data-l="reps" data-id="${it.id}" data-j="${j}" type="number" inputmode="numeric" min="0" max="600" value="${esc(x.reps)}"></label><button class="ck" data-a="set" data-id="${it.id}" data-j="${j}" data-rest="${it.rest}" aria-pressed="${!!x.ok}" aria-label="Serie ${j + 1} de ${esc(exName(it.id))}">${x.ok ? 'Hecha' : 'Listo'}</button></div>`).join('')}<div class="row"><button class="txt" data-a="addset" data-id="${esc(it.id)}">Agregar serie</button>${it.custom ? `<button class="txt" data-a="rmex" data-id="${esc(it.id)}">Quitar ejercicio</button>` : ''}</div></div>`).join('') + (s.finisher ? `<p class="ex"><b>Cierre de cardio:</b> ${s.finisher} min a ritmo cómodo.</p>` : '') : `<p style="font-size:19px">${s.text}</p>`}</section>
+    <section class="stack"><h2>¿Hiciste otro ejercicio?</h2><p>Escríbelo aunque no esté en la app. Guardo tus series y tus marcas igual que las demás.</p><div class="grid"><div><label for="xname">Nombre del ejercicio</label><input id="xname" maxlength="40" placeholder="Ej. Hip thrust" list="exl" autocomplete="off"><datalist id="exl">${EX.map(e => `<option value="${e.name}">`).join('')}</datalist></div><div style="align-self:end"><button data-a="addex">Agregar a mi sesión</button></div></div></section>
     <section class="stack"><h2>Al terminar</h2><div class="grid"><div><label for="lmin">Minutos totales</label><input id="lmin" data-m="min" type="number" inputmode="numeric" min="1" max="300" value="${esc(L.min)}"></div><div><label for="lrpe">Esfuerzo</label><select id="lrpe" data-m="rpe">${[[2, 'Muy ligero'], [4, 'Ligero'], [6, 'Moderado'], [8, 'Fuerte'], [10, 'Máximo']].map(([v, n]) => `<option value="${v}" ${+L.rpe === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div><p class="err" id="lerr" role="alert"></p><div><button class="pri" data-a="finish">Guardar sesión</button></div></section></main>`;
   }
 
@@ -216,14 +231,46 @@
       ${near.length ? `<section><h2>Con un ingrediente más</h2>${near.map(x => `<p style="margin-top:10px"><b>${x.m.name}.</b> Te falta ${LABEL(x.miss[0])}.</p>`).join('')}</section>` : ''}</main>`;
   }
 
+  // ---- Otra comida, con foto ----
+  function eaten(date) { // lo marcado del plan más lo registrado aparte
+    const D = days()[date] || {}, X = D.extras || [], M = dayMenu(P(), date, nut(), S.profile.food).meals, rep = new Set(X.filter(x => x.rep != null).map(x => x.rep));
+    const t = { k: 0, p: 0, blank: X.filter(x => x.k == null).length, any: X.length > 0 };
+    for (const m of M) if (D.meals?.[m.i]) { t.any = true; if (!rep.has(m.i)) { t.k += m.t.k; t.p += m.t.p; } }
+    for (const x of X) { t.k += x.k || 0; t.p += x.p || 0; }
+    return t;
+  }
+  function eatSum() {
+    const E = ui.eat;
+    if (flags(S.profile).noNumbers || E.mode === 'no') return null;
+    if (E.mode === 'size') return { k: SIZES[E.size][1], p: SIZES[E.size][2] };
+    if (E.mode === 'num') return E.k === '' ? null : { k: +E.k, p: +E.p || 0 };
+    return E.items.length ? foodSum(E.items) : null;
+  }
+  function eatView() {
+    const E = ui.eat, hide = flags(S.profile).noNumbers, M = dayMenu(P(), E.date, nut(), S.profile.food).meals, t = eatSum();
+    const opts = `<option value="">Elige uno…</option><optgroup label="Platillos y antojos">${DISHES.map((d, i) => `<option value="#${i}">${d[0]} (${d[1]})</option>`).join('')}</optgroup>${GROUPS.map(g => `<optgroup label="${g}">${Object.keys(F).filter(k => F[k].g === g).map(k => `<option value="${k}">${cap1(LABEL(k))} (${portion(k)})</option>`).join('')}</optgroup>`).join('')}`;
+    return `<header><div class="in"><div class="top"><b>${E.id ? 'Editar comida' : 'Otra comida'}</b><button data-a="uneat">Cancelar</button></div><h1>¿Qué comiste?</h1><p class="lead">Regístralo aunque no esté en tu menú.</p>${E.photo ? '<div style="height:34px"></div>' : ART.scene('n')}</div></header>
+    <main class="in"><section class="stack" style="gap:22px">
+      <div>${E.photo ? `<img class="shot" src="${esc(E.photo)}" alt="Foto de tu comida">` : ''}<div class="row"><label class="btn filebtn" for="e-file">${E.photo ? 'Cambiar foto' : 'Tomar o elegir foto'}<input id="e-file" type="file" accept="image/*"></label>${E.photo ? '<button data-a="nophoto">Quitar foto</button>' : ''}</div><p class="mut sm" style="margin-top:8px">La foto se queda en tu teléfono. La app no reconoce el platillo sola: escríbelo tú abajo.</p></div>
+      <div><label for="e-name">¿Qué era?</label><input id="e-name" data-eat="name" maxlength="60" value="${esc(E.name)}" placeholder="Ej. Tacos con mis amigos"></div>
+      <div><label for="e-rep">¿Reemplaza algo de tu menú?</label><select id="e-rep" data-eat="rep"><option value="">No, es adicional</option>${M.map(m => `<option value="${m.i}" ${String(E.rep) === String(m.i) ? 'selected' : ''}>${SLOTNAME[m.slot]}: ${esc(m.name)}</option>`).join('')}</select></div>
+      ${hide ? '' : `<fieldset><legend>¿Cómo calculamos las calorías?</legend><div class="chips">${[['ing', 'Elegir alimentos'], ['size', 'Por tamaño'], ['num', 'Ya las sé'], ['no', 'No calcular']].map(([v, n]) => `<label><input type="radio" name="em" id="em-${v}" data-eat="mode" value="${v}" ${E.mode === v ? 'checked' : ''}>${n}</label>`).join('')}</div></fieldset>
+      ${E.mode === 'ing' ? `<div class="stack">${E.items.map((x, j) => `<div class="it"><span><b>${x.v[0] === '#' ? DISHES[+x.v.slice(1)][0] : cap1(LABEL(x.v))}</b><br><span class="mut sm">Porción: ${portion(x.v)}</span></span><select id="q-${j}" data-q="${j}" aria-label="Porciones">${[.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6].map(q => `<option value="${q}" ${x.q === q ? 'selected' : ''}>× ${q}</option>`).join('')}</select><button data-a="rmit" data-j="${j}">Quitar</button></div>`).join('')}<div><label for="e-add">${E.items.length ? 'Agregar otro' : 'Agrega lo que llevaba'}</label><select id="e-add" data-add="1">${opts}</select></div></div>`
+      : E.mode === 'size' ? `<div class="chips">${Object.entries(SIZES).map(([v, x]) => `<label><input type="radio" name="es" id="es-${v}" data-eat="size" value="${v}" ${E.size === v ? 'checked' : ''}>${x[0]}, unas ${x[1]} kcal</label>`).join('')}</div>`
+      : E.mode === 'num' ? `<div class="grid"><div><label for="e-k">Calorías</label><input id="e-k" data-eat="k" type="number" inputmode="numeric" min="0" max="5000" value="${esc(E.k)}"></div><div><label for="e-p">Proteína en g <span class="mut">(opcional)</span></label><input id="e-p" data-eat="p" type="number" inputmode="numeric" min="0" max="300" value="${esc(E.p)}"></div></div>` : ''}
+      ${t && E.mode !== 'num' ? `<p class="note"><b>Aproximado: ${fmt(t.k)} kcal y ${fmt(t.p)} g de proteína.</b> Puede variar bastante según la receta y el tamaño.</p>` : ''}`}
+      <p class="err" id="eerr" role="alert"></p><div><button class="pri" data-a="saveeat">Guardar comida</button></div></section></main>`;
+  }
   function comida() {
+    if (ui.eat) return eatView();
     if (ui.home) return homeView();
     const p = P(), fl = flags(p), n = nut(), t = today(), date = ui.foodDay || t, mon = monday(t), D = days()[date] || {}, M = dayMenu(p, date, n, p.food), hide = fl.noNumbers;
     const low = M.total.p < n.protein * .85;
     const list = shopping(p, mon, n, p.food);
     return `<header><div class="in">${top(date === t ? 'Menú de hoy' : `Menú del ${DAYL[dow(date)]}`)}${hide ? '<h1>Comer variado y suficiente</h1><p style="margin-top:8px">Llena medio plato con verduras y fruta, una cuarta parte con granos o leguminosas y otra con proteína.</p>' : `<h1>${fmt(n.kcal)} kcal al día</h1><div class="facts" style="margin-top:16px">${[['Proteína', n.protein], ['Carbohidratos', n.carbs], ['Grasas', n.fat], ['Fibra', n.fiber]].map(([l, x]) => `<div><span class="big">${x} g</span>${l}</div>`).join('')}</div>`}${ART.scene('c')}</div></header>
-    <main class="in"><section class="stack"><button class="ban wide b-comida" data-a="home"><span><b>Cocinar con lo que tengo</b><small>Dime qué hay en casa y armo una receta para tu plan.</small></span>${ART.tile('c')}</button><div class="week">${DAY.map((l, i) => { const d = addDays(mon, i); return `<button data-a="fday" data-v="${d}" class="${d === date ? 'sel' : ''}" aria-label="${DAYL[i]}"><span>${l}</span><b>${+d.slice(8)}</b></button>`; }).join('')}</div></section>
+    <main class="in"><section class="stack"><button class="ban wide b-comida" data-a="home"><span><b>Cocinar con lo que tengo</b><small>Dime qué hay en casa y armo una receta para tu plan.</small></span>${ART.tile('c')}</button>${wide('eat', 'Comí otra cosa', 'Toma una foto o regístralo, aunque no esté en tu menú.', 'n', 's-d')}<div class="week">${DAY.map((l, i) => { const d = addDays(mon, i); return `<button data-a="fday" data-v="${d}" class="${d === date ? 'sel' : ''}" aria-label="${DAYL[i]}"><span>${l}</span><b>${+d.slice(8)}</b></button>`; }).join('')}</div></section>
     <section><h2>${date === t ? 'Hoy' : DAYL[dow(date)][0].toUpperCase() + DAYL[dow(date)].slice(1)}</h2>${hide ? '' : `<p class="mut" style="margin:6px 0 12px">Este menú suma ${fmt(M.total.k)} kcal, ${fmt(M.total.p)} g de proteína y ${fmt(M.total.fb)} g de fibra.${low ? ' Queda corto en proteína: cambia algún plato o añade una ración de la fuente que toleres.' : ''}</p>`}
+    ${(() => { const e = eaten(date), X = D.extras || []; return `${e.any && !hide ? `<p class="note" style="margin-bottom:8px"><b>Registrado: ${fmt(e.k)} de ${fmt(n.kcal)} kcal y ${fmt(e.p)} de ${fmt(n.protein)} g de proteína.</b>${e.blank ? ` Sin contar ${e.blank === 1 ? 'una comida' : e.blank + ' comidas'} sin calorías.` : ''}</p>` : ''}${X.map(x => `<div class="meal own">${x.photo ? `<img data-ph="${esc(x.id)}" alt="Foto de ${esc(x.name)}">` : `<div class="thumb s-d" style="width:84px">${ART.tile('n')}</div>`}<div><p class="mut sm">Registrado por ti${x.k != null && !hide ? `, ${fmt(x.k)} kcal, ${fmt(x.p)} g de proteína` : ''}</p><h3>${esc(x.name)}</h3>${x.rep != null && M.meals.some(m => m.i === x.rep) ? `<p class="sm">En lugar de: ${esc(M.meals.find(m => m.i === x.rep).name)}</p>` : ''}<button class="txt" data-a="eat" data-id="${esc(x.id)}">Editar</button> <button class="txt" data-a="deleat" data-id="${esc(x.id)}">${ui.ask === x.id ? 'Toca otra vez para borrar' : 'Borrar'}</button></div></div>`).join('')}`; })()}
     ${M.meals.map(m => `<div class="dish s-${m.slot}"><b>${SLOTNAME[m.slot]}</b>${ART.tile(ART.dish(m))}</div><div class="meal"><button class="ck" data-a="ate" data-d="${date}" data-i="${m.i}" aria-pressed="${!!D.meals?.[m.i]}" ${date > t ? 'disabled' : ''} aria-label="Marcar ${m.name}">${D.meals?.[m.i] ? 'Sí' : ''}</button><div><p class="mut sm">${m.min} min${hide ? '' : `, ${fmt(m.t.k)} kcal, ${fmt(m.t.p)} g de proteína`}</p><h3>${m.name}</h3><ul>${Object.entries(m.g).map(([k, g]) => `<li>${F[k].n}${hide ? '' : `: ${qty(k, g)}`}</li>`).join('')}</ul><p>${m.how}</p>${m.custom ? `<button class="txt" data-a="uncustom" data-k="${date}-${m.i}">Volver al plato del plan</button>` : m.count > 1 ? `<button class="txt" data-a="food" data-k="${date}-${m.i}">Cambiar plato</button>` : ''}</div></div>`).join('')}</section>
     <section class="two"><div><h2>Lista del súper</h2><p class="mut sm" style="margin:6px 0">De esta semana, para una persona. ${hide ? '' : 'Los pesos son del alimento ya cocido, salvo avena y soya.'}</p>${Object.entries(list).map(([g, l]) => `<details><summary>${g}</summary><ul>${l.map(([k, q]) => `<li>${F[k].n}${(p.pantry || []).includes(k) ? ' <b>(marcado en casa)</b>' : ''}${hide ? '' : `: ${F[k].u ? Math.ceil(q / F[k].u[0]) + ' ' + F[k].u[2] : q >= 1000 ? fmt(q / 1000, 1) + ' kg' : q + ' g'}`}</li>`).join('')}</ul></details>`).join('')}<button data-a="copylist" style="margin-top:8px">Copiar lista</button></div>
     <div class="stack"><h2>Reglas simples</h2>${hide ? '' : `<p>${{ grasa: `El plan come unas ${fmt(n.tdee - n.kcal)} kcal menos de lo que gastas. Más recorte pondría en riesgo tu músculo.`, musculo: `El plan suma unas ${fmt(n.kcal - n.tdee)} kcal a tu gasto. Más no acelera el músculo y sí puede añadir grasa.` }[p.goal] || 'El plan se mantiene cerca de lo que gastas.'}</p>${n.notes.map(x => `<p class="note">${x}</p>`).join('')}<p>Tu gasto estimado es de ${fmt(n.tdee)} kcal. Puede variar más de 10%, y tus revisiones lo corrigen.</p>`}<p>Reparte la proteína entre tus comidas y toma agua según tu sed; más si sudas mucho.</p><p>Reduce refrescos y ultraprocesados antes de preocuparte por detalles.</p>${p.diet === 'vegano' ? '<p class="note">En una dieta vegana necesitas suplemento o alimentos fortificados con vitamina B12.</p>' : ''}</div></section></main>`;
@@ -255,7 +302,7 @@
     <main class="in">${fl.noNumbers || !w.length ? '' : `<section><h2>Peso, kg</h2><svg id="wchart" style="width:100%;height:260px;display:block;margin-top:14px" role="img" aria-label="Peso por fecha: ${w.map(x => `${nice(x.date)} ${x.weight}`).join(', ')}"></svg>${w.length < 3 ? '<p class="mut sm" style="margin-top:8px">Con tres registros en dos semanas o más podré ver tu tendencia. El peso sube y baja cada día por agua y comida.</p>' : ''}</section>`}
     ${adv ? `<section class="stack"><h2>${adv.add ? 'Ajuste sugerido' : 'Tu plan va bien así'}</h2><p>Tu tendencia es de ${adv.rate > 0 ? '+' : ''}${fmt(adv.rate, 2)} kg por semana; el plan esperaba ${n.rate > 0 ? '+' : ''}${fmt(n.rate, 2)}. ${adv.why}</p>${adv.add ? `<div><button class="pri" data-a="adj" data-v="${adv.add}">${adv.add > 0 ? 'Sumar' : 'Restar'} ${Math.abs(adv.add)} kcal al día</button></div>` : ''}</section>` : ''}
     <section class="two"><div><h2>Sesiones por semana</h2>${weeks.map(([m, k]) => `<div class="bar"><span>${nice(m)}</span><i><b style="width:${k / Math.max(7, p.days.length) * 100}%"></b></i><span>${k} de ${p.days.length}</span></div>`).join('')}</div>
-    <div><h2>Mejores marcas</h2>${b.length ? b.map(x => `<p class="row sp" style="margin-top:8px;max-width:none"><span>${exName(x.id)}</span><b>${x.kind === 'kg' ? fmt(x.x.kg, 1) + ' kg × ' : ''}${x.x.reps}${EX.find(e => e.id === x.id)?.sec ? ' s' : x.kind === 'kg' ? '' : ' reps'}</b></p>`).join('') : '<p style="margin-top:8px">Se llenan solas cuando registras tus series.</p>'}</div></section>
+    <div><h2>Mejores marcas</h2>${b.length ? b.map(x => `<p class="row sp" style="margin-top:8px;max-width:none"><span>${esc(exName(x.id))}</span><b>${x.kind === 'kg' ? fmt(x.x.kg, 1) + ' kg × ' : ''}${x.x.reps}${EX.find(e => e.id === x.id)?.sec ? ' s' : x.kind === 'kg' ? '' : ' reps'}</b></p>`).join('') : '<p style="margin-top:8px">Se llenan solas cuando registras tus series.</p>'}</div></section>
     ${c.length ? `<section><h2>Revisiones</h2>${[...c].reverse().map(x => `<details><summary>${nice(x.date)}${x.weight && !fl.noNumbers ? `. ${fmt(x.weight, 1)} kg` : ''}</summary><p style="margin-top:8px">${[x.waist && !fl.noNumbers && `Cintura ${fmt(x.waist, 1)} cm`, x.energy && `Energía ${x.energy} de 5`, x.hunger && `Hambre ${x.hunger} de 5`, x.adherence && `Cumplimiento ${x.adherence} de 5`].filter(Boolean).join('. ') || 'Registro inicial'}.</p>${x.note ? `<p>${esc(x.note)}</p>` : ''}<button class="txt" data-a="delc" data-v="${x.date}">${ui.ask === x.date ? 'Toca otra vez para borrar' : 'Borrar revisión'}</button></details>`).join('')}</section>` : ''}</main>`;
   }
   function checkView() {
@@ -270,14 +317,14 @@
     return `<header><div class="in">${top('Logros')}<h1>Nivel ${R.level}</h1><p class="lead">${fmt(R.xp)} puntos. Faltan ${fmt(R.to - R.xp)} para el nivel ${R.level + 1}.</p><div class="lvl"><i style="width:${f * 100}%"></i></div><p class="lead">Racha de ${R.streak} ${R.streak === 1 ? 'semana' : 'semanas'}, la mejor fue de ${R.best}. ${won} de ${R.badges.length} insignias.</p>${ART.scene('cheer')}</div></header>
     <main class="in"><section><h2>Insignias</h2><div class="badges" style="margin-top:14px">${R.badges.map(b => `<div class="bibx ${b.won ? 'won' : ''}"><span class="bibn">${b.won ? fmt(b.goal) : `${fmt(b.v)}/${fmt(b.goal)}`}</span><b>${b.name}</b><br><span class="sm">${b.how}</span></div>`).join('')}</div></section>
     <section class="two"><div><h2>Colores de pista</h2><p style="margin:8px 0 12px">Cada nivel abre nuevos colores para toda la app.</p><div class="row">${R.themes.map(t => `<button class="row" data-a="theme" data-v="${t.id}" ${t.open ? '' : 'disabled'} aria-pressed="${S.profile.theme === t.id}"><i class="sw" data-c="${t.id}" style="background:var(--track)"></i>${t.name}${t.open ? (S.profile.theme === t.id ? ', en uso' : '') : `, nivel ${t.lv}`}</button>`).join('')}</div></div>
-    <div><h2>Cómo sumar puntos</h2>${[['Sesión completada', 50], ['Revisión', 40], ['Meta de pasos', 15], ['Comida del plan', 5], ['Dormir 7 h o más', 5]].map(([a, b]) => `<p class="row sp" style="margin-top:8px;max-width:none"><span>${a}</span><b>${b}</b></p>`).join('')}<p class="mut sm" style="margin-top:12px">Puedes faltar a una sesión por semana sin perder la racha. Los puntos premian hábitos, no kilos perdidos. Cuenta una sesión por día.</p></div></section></main>`;
+    <div><h2>Cómo sumar puntos</h2>${[['Sesión o actividad propia', 50], ['Actividad adicional el mismo día', 20], ['Revisión', 40], ['Meta de pasos', 15], ['Comida registrada', 5], ['Dormir 7 h o más', 5]].map(([a, b]) => `<p class="row sp" style="margin-top:8px;max-width:none"><span>${a}</span><b>${b}</b></p>`).join('')}<p class="mut sm" style="margin-top:12px">Puedes faltar a una sesión por semana sin perder la racha. Los puntos premian hábitos, no kilos perdidos. Cuenta una sesión por día.</p></div></section></main>`;
   }
 
   function perfil() {
     const p = S.profile, eq = { b: 'bandas', m: 'mancuernas', p: 'barra de dominadas', g: 'gimnasio' };
     return `<header><div class="in"><div class="top"><b>Perfil</b><button data-a="tab" data-v="hoy">Cerrar</button></div><h1>${esc(p.name) || GOALS[p.goal]}</h1><p style="margin-top:8px">${GOALS[p.goal]}. ${p.days.length} días por semana, ${p.minutes} min, intensidad ${p.intensity}. Equipo: ${p.equip.map(x => eq[x]).join(', ') || 'peso corporal'}.</p><div style="margin-top:16px"><button class="pri" data-a="edit">Cambiar mis respuestas</button></div>${ART.scene('walk')}</div></header>
     <main class="in"><section><h2>En qué se basa</h2><p style="margin:8px 0 14px">Cada regla del plan viene de guías oficiales o estudios revisados. El menú, la semana ligera y la elección de ejercicios son decisiones prácticas de diseño, no recetas clínicas.</p>${SOURCES.map(([t, d, a, u]) => `<details><summary>${t}</summary><p style="margin-top:6px">${d}</p><p class="sm"><a href="${u}" target="_blank" rel="noopener">${a}</a></p></details>`).join('')}</section>
-    <section class="stack"><h2>Tus datos</h2><p>Se guardan solo en este teléfono: nadie más los recibe. Haz un respaldo de vez en cuando, porque se pierden si borras la app o cambias de celular.</p><div class="row"><button data-a="share">Guardar respaldo</button><button data-a="copy">Copiar respaldo</button><button data-a="wipe">${ui.ask === 'wipe' ? 'Toca otra vez para borrar todo' : 'Borrar todo'}</button></div><details><summary>Restaurar un respaldo</summary><label for="impf" style="margin-top:8px">Elige el archivo de respaldo</label><input id="impf" type="file" accept=".json,application/json,text/plain"><label for="imp" style="margin-top:12px">O pega el texto copiado</label><textarea id="imp" rows="4"></textarea><button data-a="import" style="margin-top:10px">Restaurar</button></details></section>${installHelp()}</main>`;
+    <section class="stack"><h2>Tus datos</h2><p>Se guardan solo en este teléfono: nadie más los recibe. Haz un respaldo de vez en cuando, porque se pierden si borras la app o cambias de celular.</p><div class="row"><button data-a="share">Guardar respaldo</button><button data-a="copy">Copiar sin fotos</button><button data-a="wipe">${ui.ask === 'wipe' ? 'Toca otra vez para borrar todo' : 'Borrar todo'}</button></div><details><summary>Restaurar un respaldo</summary><label for="impf" style="margin-top:8px">Elige el archivo de respaldo</label><input id="impf" type="file" accept=".json,application/json,text/plain"><label for="imp" style="margin-top:12px">O pega el texto copiado</label><textarea id="imp" rows="4"></textarea><button data-a="import" style="margin-top:10px">Restaurar</button></details></section>${installHelp()}</main>`;
   }
 
   // ---- Dibujo y eventos ----
@@ -293,9 +340,10 @@
     $('#app').innerHTML = ui.form ? formView() : VIEWS[ui.tab]() + `<nav aria-label="Secciones"><div>${[['hoy', 'Hoy'], ['entreno', 'Entreno'], ['comida', 'Comida'], ['progreso', 'Progreso'], ['logros', 'Logros']].map(([k, n]) => `<button data-a="tab" data-v="${k}" ${ui.tab === k ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</div></nav>`;
     document.querySelectorAll('summary').forEach(s => { if (open.includes(s.textContent)) s.parentElement.open = true; });
     if (ui.form) formHints();
+    document.querySelectorAll('[data-ph]').forEach(async i => { const u = await Photos.get(i.dataset.ph).catch(() => null); u ? i.src = u : i.remove(); });
     if ($('#wchart')) { ro.observe($('#wchart')); chart(); }
   }
-  const go = t => { ui.tab = t; ui.home = null; ui.ask = null; render(); scrollTo(0, 0); };
+  const go = t => { ui.tab = t; ui.home = ui.eat = ui.act = null; ui.ask = null; render(); scrollTo(0, 0); };
   const confirm2 = k => { if (ui.ask === k) { ui.ask = null; return true; } ui.ask = k; render(); return false; };
   const keepLive = () => lsSet('plan-live', ui.live);
 
@@ -303,7 +351,7 @@
   function timer(sec) { end = Date.now() + sec * 1000; clearInterval(iv); const f = () => { const r = Math.ceil((end - Date.now()) / 1000); if (r <= 0) { stopT(); toast('Descanso terminado. Siguiente serie.'); navigator.vibrate?.(200); return; } $('#tleft').textContent = `Descanso: ${Math.floor(r / 60)}:${pad(r % 60)}`; $('#timer').hidden = false; }; f(); iv = setInterval(f, 250); }
   function stopT() { clearInterval(iv); $('#timer').hidden = true; }
 
-  const levelUp = before => { const a = rewards(P(), sessions(), checkins(), days(), today()), nb = a.badges.filter((b, i) => b.won && !before.badges[i].won); return a.level > before.level ? `Subiste al nivel ${a.level}.` : nb.length ? `Nueva insignia: ${nb[0].name}.` : `+${a.xp - before.xp} puntos.`; };
+  const levelUp = before => { const a = rewards(P(), sessions(), checkins(), days(), today()), nb = a.badges.filter((b, i) => b.won && !before.badges[i].won); return a.level > before.level ? `Subiste al nivel ${a.level}.` : nb.length ? `Nueva insignia: ${nb[0].name}.` : a.xp > before.xp ? `+${a.xp - before.xp} puntos.` : ''; };
   const snapR = () => rewards(P(), sessions(), checkins(), days(), today());
 
   function useMeals(l) {
@@ -327,7 +375,57 @@
       save('profile', '', { ...S.profile, swaps: { ...S.profile.swaps, [b.dataset.slot]: c.id } }); render(); toast(`Cambiado por ${c.name.toLowerCase()}.`);
     },
     food(b) { const k = b.dataset.k, lim = addDays(today(), -21), f = Object.fromEntries(Object.entries(S.profile.food || {}).filter(([d]) => d.slice(0, 10) >= lim)); f[k] = (f[k] || 0) + 1; save('profile', '', { ...S.profile, food: f }); render(); },
-    home() { const s = [...new Set(homeSlots(P()).map(x => x.s))], h = new Date().getHours(); ui.home = { step: 1, slot: h < 11 ? 'd' : h < 17 ? 'c' : 'n', page: 0 }; if (!s.includes(ui.home.slot)) ui.home.slot = s[0]; render(); scrollTo(0, 0); },
+    act() { ui.tab = 'entreno'; ui.eat = ui.home = null; ui.act = { name: '', min: 30, rpe: 6, km: '', date: today(), extra: 'no', note: '' }; render(); scrollTo(0, 0); },
+    unact() { ui.act = null; render(); scrollTo(0, 0); },
+    saveact() {
+      const A = ui.act, name = A.name.trim(), er = m => { $('#aerr').textContent = m; };
+      if (!name) return er('Escribe qué actividad hiciste.');
+      if (!(+A.min >= 5 && +A.min <= 600)) return er('Los minutos van de 5 a 600.');
+      if (!/^\d{4}-\d\d-\d\d$/.test(A.date) || A.date > today() || A.date < addDays(today(), -30)) return er('Elige una fecha de los últimos 30 días.');
+      const R = snapR(), id = 's' + Date.now(), planned = weekPlan(P(), A.date).days.some(x => x.date === A.date);
+      // Es adicional si lo dijo, si ya había sesión ese día o si era día de descanso y puede sumar otra
+      save('sessions', id, { id, date: A.date, at: A.date === today() ? Date.now() : +toDate(A.date), name, type: 'X', min: +A.min, rpe: +A.rpe, km: +A.km || null, note: A.note.trim(), extra: !!doneOn(A.date) || (planned && A.extra === 'si'), log: {} });
+      ui.act = null; go('hoy'); toast(`${name}: ya cuenta en tu semana. ${levelUp(R)}`);
+    },
+    addex() {
+      const L = ui.live, n = $('#xname').value.replace(/["<>&`\\]/g, '').trim(); if (!n) return toast('Escribe el nombre del ejercicio.');
+      const known = EX.find(e => e.name.toLowerCase() === n.toLowerCase()), id = known ? known.id : 'x:' + n[0].toUpperCase() + n.slice(1);
+      if (L.log[id]) return toast('Ese ejercicio ya está en tu sesión.');
+      const it = { id, slot: 'x', sets: 3, lo: known?.sec ? 20 : 8, hi: known?.sec ? 45 : 12, sec: known?.sec, rest: 90, rir: 2, custom: true }, nx = nextLoad(it, sessions());
+      L.s.items.push(it); L.s.type = 'S'; L.log[id] = Array.from({ length: 3 }, () => ({ kg: nx.kg || '', reps: nx.reps || it.lo, ok: false })); keepLive(); render(); toast(`${exName(id)} agregado al final de tu sesión.`);
+    },
+    addset(b) { const l = ui.live.log[b.dataset.id], z = l[l.length - 1]; if (l.length >= 12) return; l.push({ kg: z?.kg ?? '', reps: z?.reps ?? 8, ok: false }); keepLive(); render(); },
+    rmex(b) { const L = ui.live; L.s.items = L.s.items.filter(i => i.id !== b.dataset.id); delete L.log[b.dataset.id]; keepLive(); render(); },
+    async eat(b) {
+      const date = ui.tab === 'comida' && ui.foodDay && ui.foodDay <= today() ? ui.foodDay : today(), x = b.dataset.id && (days()[date]?.extras || []).find(e => e.id === b.dataset.id);
+      const ph = x?.photo ? await Photos.get(x.id).catch(() => null) : null;
+      ui.tab = 'comida'; ui.act = ui.home = null; ui.ask = null;
+      ui.eat = x ? { date, id: x.id, name: x.name, rep: x.rep ?? '', mode: x.mode || 'num', items: x.items || [], size: x.size || 'medio', k: x.k ?? '', p: x.p ?? '', photo: ph } : { date, id: null, name: '', rep: b.dataset.i ?? '', mode: 'ing', items: [], size: 'medio', k: '', p: '', photo: null };
+      render(); scrollTo(0, 0);
+    },
+    uneat() { ui.eat = null; render(); scrollTo(0, 0); },
+    nophoto() { ui.eat.photo = null; render(); },
+    rmit(b) { ui.eat.items.splice(+b.dataset.j, 1); render(); },
+    async saveeat() {
+      const E = ui.eat, er = m => { $('#eerr').textContent = m; }, first = E.items[0]?.v;
+      const name = E.name.trim() || (first ? (first[0] === '#' ? DISHES[+first.slice(1)][0] : cap1(LABEL(first))) : '');
+      if (!name && !E.photo) return er('Escribe qué comiste o agrega una foto.');
+      if (E.mode === 'num' && E.k !== '' && !(+E.k >= 0 && +E.k <= 5000 && (+E.p || 0) >= 0 && (+E.p || 0) <= 300)) return er('Revisa las calorías o la proteína: están fuera de rango.');
+      const R = snapR(), t = eatSum(), id = E.id || 'c' + Date.now(), rep = E.rep === '' ? null : +E.rep, D = days()[E.date] || {}, old = (D.extras || []).find(x => x.id === id);
+      let photo = false;
+      if (E.photo) try { await Photos.put(id, E.photo); photo = true; } catch { toast('No se pudo guardar la foto; guardé el resto.'); }
+      else if (old?.photo) Photos.del(id).catch(() => {});
+      const x = { id, at: old?.at || Date.now(), name: name || 'Comida', rep, mode: E.mode, items: E.items, size: E.size, k: t ? Math.round(t.k) : null, p: t ? Math.round(t.p) : null, photo };
+      const m = [...(D.meals || [])]; if (old?.rep != null) m[old.rep] = false; if (rep != null) { for (let i = 0; i <= rep; i++) m[i] = !!m[i]; m[rep] = true; }
+      saveDay(E.date, { meals: m.map(Boolean), extras: [...(D.extras || []).filter(e => e.id !== id && (rep == null || e.rep !== rep)), x] });
+      ui.eat = null; render(); scrollTo(0, 0); if (!E.photo || photo) toast(old ? 'Comida actualizada.' : `Comida registrada. ${levelUp(R)}`);
+    },
+    deleat(b) {
+      if (!confirm2(b.dataset.id)) return;
+      const d = ui.foodDay || today(), D = days()[d], x = D.extras.find(e => e.id === b.dataset.id), m = [...(D.meals || [])]; if (x.rep != null) m[x.rep] = false;
+      saveDay(d, { meals: m, extras: D.extras.filter(e => e !== x) }); if (x.photo) Photos.del(x.id).catch(() => {}); render();
+    },
+    home() { const s = [...new Set(homeSlots(P()).map(x => x.s))], h = new Date().getHours(); ui.eat = null; ui.home = { step: 1, slot: h < 11 ? 'd' : h < 17 ? 'c' : 'n', page: 0 }; if (!s.includes(ui.home.slot)) ui.home.slot = s[0]; render(); scrollTo(0, 0); },
     unhome() { ui.home = null; render(); scrollTo(0, 0); },
     rehome() { ui.home.step = 1; render(); scrollTo(0, 0); },
     clearp() { save('profile', '', { ...S.profile, pantry: [] }); render(); },
@@ -369,7 +467,8 @@
     theme(b) { save('profile', '', { ...S.profile, theme: b.dataset.v }); render(); },
     async install() { askInstall.prompt(); await askInstall.userChoice; askInstall = null; render(); },
     async share() {
-      const f = new File([JSON.stringify(S)], `respaldo-plan-${today()}.json`, { type: 'application/json' });
+      const fotos = {}; for (const [, D] of Object.entries(days())) for (const x of D.extras || []) if (x.photo) { const u = await Photos.get(x.id).catch(() => null); if (u) fotos[x.id] = u; }
+      const f = new File([JSON.stringify({ ...S, fotos })], `respaldo-plan-${today()}.json`, { type: 'application/json' });
       try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; }
       const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     },
@@ -380,12 +479,13 @@
       if (!d?.profile?.goal || !GOALS[d.profile.goal] || !Array.isArray(d.profile.days)) return toast('Ese texto no es un respaldo válido.');
       save('profile', '', { ...DEF, ...d.profile });
       for (const k of ['sessions', 'checkins', 'months']) for (const [id, v] of Object.entries(d[k] || {})) save(k, id, v);
+      for (const [id, u] of Object.entries(d.fotos || {})) if (/^data:image\/jpeg;base64,/.test(u)) await Photos.put(id, u).catch(() => {});
       go('hoy'); toast('Respaldo restaurado.');
     },
     wipe() {
       if (!confirm2('wipe')) return;
       for (const k of ['sessions', 'checkins', 'months']) for (const id of Object.keys(S[k])) save(k, id, null);
-      save('profile', '', null);
+      Photos.clear().catch(() => {}); save('profile', '', null);
       ui = { tab: 'hoy', step: 0, form: null, live: null }; keepLive(); render(); scrollTo(0, 0);
     },
   };
@@ -394,6 +494,8 @@
     const t = e.target, d = t.dataset;
     if (d.h) { const s = new Set(S.profile.pantry || []); t.checked ? s.add(d.h) : s.delete(d.h); save('profile', '', { ...S.profile, pantry: [...s] }); $('#herr').textContent = ''; }
     else if (d.hs) ui.home.slot = d.hs;
+    else if (d.act) { ui.act[d.act] = t.value; $('#aerr').textContent = ''; }
+    else if (d.eat) { ui.eat[d.eat] = t.value; $('#eerr').textContent = ''; }
     else if (d.f) {
       const k = d.f, num = NUMK.includes(k);
       if (t.type === 'checkbox') { const v = num ? +t.value : t.value, s = new Set(ui.form[k]); t.checked ? s.add(v) : s.delete(v); ui.form[k] = [...s]; }
@@ -405,9 +507,14 @@
     else if (d.m) { ui.live[d.m] = t.value; keepLive(); }
     else if (d.c) ui.chk[d.c] = t.value;
   });
-  document.addEventListener('change', e => {
+  document.addEventListener('change', async e => {
     const t = e.target, d = t.dataset;
-    if (d.o) { ui[d.o] = d.o === 'min' ? +t.value : t.value; render(); }
+    if (t.id === 'e-file') { const f = t.files[0]; if (!f) return; try { ui.eat.photo = await Photos.shrink(f); render(); } catch { $('#eerr').textContent = 'No pude abrir esa imagen. Prueba con otra.'; } }
+    else if (d.eat === 'mode' || d.eat === 'size' || d.act === 'date') { const y = scrollY; render(); scrollTo(0, y); }
+    else if (d.act === 'name') $('.scene').outerHTML = ART.scene(actArt(t.value));
+    else if (d.add) { if (t.value) { const y = scrollY; ui.eat.items.push({ v: t.value, q: 1 }); render(); scrollTo(0, y); } }
+    else if (d.q) { const y = scrollY; ui.eat.items[+d.q].q = +t.value; render(); scrollTo(0, y); }
+    else if (d.o) { ui[d.o] = d.o === 'min' ? +t.value : t.value; render(); }
     else if (d.day) { const R = snapR(), v = t.value === '' ? null : clamp(+t.value || 0, 0, +t.max); saveDay(today(), { [d.day]: v }); const m = levelUp(R); render(); if (m !== '+0 puntos.') toast(m.replace(/\+-\d+ puntos\./, 'Registro actualizado.')); }
   });
   boot();

@@ -34,6 +34,10 @@ header .in{padding-block:18px 0;position:relative}
 .ban{position:relative;overflow:hidden;border:0;border-radius:16px;background:var(--track);color:var(--on);padding:14px;min-height:178px;display:flex;flex-direction:column;justify-content:space-between;text-align:left}
 .ban b{font:700 25px/1 "Barlow Condensed",sans-serif;display:block}.ban small{font-size:14.5px;font-weight:500;display:block;margin-top:4px}
 .ban .tile{width:calc(100% + 12px);margin:4px -20px 0 8px}
+.filebtn{display:inline-flex;align-items:center;position:relative}.filebtn input{position:absolute;inset:0;opacity:0;min-height:0;height:100%;margin:0;cursor:pointer}.filebtn:has(:focus-visible){outline:3px solid var(--ink)}
+.shot{display:block;width:100%;max-width:420px;max-height:320px;object-fit:cover;border-radius:16px;margin-bottom:12px}
+.meal.own{grid-template-columns:84px 1fr}.own img{width:84px;height:84px;object-fit:cover;border-radius:12px}
+.it{display:grid;grid-template-columns:1fr 84px auto;gap:8px;align-items:center}.it select{margin:0}
 .wide{min-height:120px;flex-direction:row;align-items:center;gap:8px;width:100%}.wide .tile{width:130px;margin:-6px -8px -18px auto;flex:none}
 .fill,.lvl{display:block;height:8px;background:color-mix(in srgb,var(--on) 26%,transparent);border-radius:4px;overflow:hidden}.ban .fill{position:absolute;inset:auto 14px 10px}
 .fill i,.lvl i{display:block;height:100%;background:var(--bar)}.lvl{height:14px;border-radius:7px;margin-top:14px;max-width:560px}
@@ -72,7 +76,7 @@ fieldset{border:0;margin:0;padding:0}legend{font-weight:600;padding:0;margin-bot
 .warn{background:light-dark(#fff3b8,#4a3f0c);color:light-dark(#2b2300,#fff6cf);padding:14px 16px;border-radius:6px}
 .steps{display:flex;gap:5px;margin-top:16px}.steps i{flex:1;height:7px;background:color-mix(in srgb,var(--on) 26%,transparent)}.steps .on{background:var(--bar)}
 .ex{padding:16px 0;border-top:1px solid var(--line)}
-.set{display:grid;grid-template-columns:58px 1fr 1fr 64px;gap:8px;align-items:end;margin-top:8px}
+.set{clear:both;display:grid;grid-template-columns:58px 1fr 1fr 64px;gap:8px;align-items:end;margin-top:8px}
 .set input{margin:0;text-align:center}.set span{font-size:13.5px;color:var(--mut)}
 .ck{padding:0;min-height:46px}.ck[aria-pressed=true]{background:var(--track);color:var(--on);border-color:var(--track)}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
@@ -103,5 +107,5 @@ svg text{font-family:Barlow,sans-serif}
 <div id="app"><header><div class="in"><h1>Mi plan en marcha</h1><p id="boot" style="margin-top:10px">Abriendo tu registro…</p></div></header></div>
 <div id="timer" hidden><div class="in row sp"><b class="num" id="tleft"></b><div class="row"><button data-a="plus">+15 s</button><button data-a="stopt">Saltar</button></div></div></div>
 <div id="toast" role="status" hidden></div>
-<script src="data.js"></script><script src="engine.js"></script><script src="pantry.js"></script><script src="art.js"></script><script src="app.js"></script>
+<script src="data.js"></script><script src="engine.js"></script><script src="pantry.js"></script><script src="extra.js"></script><script src="art.js"></script><script src="app.js"></script>
 </body></html>

@@ -352,11 +352,12 @@ function nextLoad(it, sessions) { // progresión doble: primero repeticiones, lu
 const THEMES = [['tartan', 'Naranja', 1], ['azul', 'Cobalto', 2], ['bosque', 'Cian', 4], ['violeta', 'Amarillo', 6], ['magenta', 'Marino', 8]];
 function rewards(p, sessions, checkins, days, today) {
   const dayList = Object.entries(days);
-  const meals = dayList.reduce((a, [, d]) => a + (d.meals || []).filter(Boolean).length, 0);
+  const meals = dayList.reduce((a, [, d]) => a + Math.min(6, (d.meals || []).filter(Boolean).length + (d.extras || []).filter(x => x.rep == null).length), 0); // cuenta lo de la app y lo registrado aparte
   const steps = dayList.filter(([d, x]) => x.steps && x.steps >= stepsGoal(p, weekOf(p, d))).length;
   const sleep = dayList.filter(([, x]) => x.sleep >= 7).length;
   const uniq = new Set(sessions.map(s => s.date)).size;
-  const xp = uniq * 50 + checkins.length * 40 + meals * 5 + steps * 15 + sleep * 5;
+  const plus = new Set(sessions.filter(s => s.extra && sessions.some(o => o !== s && o.date === s.date)).map(s => s.date)).size; // actividad además de la sesión
+  const xp = uniq * 50 + plus * 20 + checkins.length * 40 + meals * 5 + steps * 15 + sleep * 5;
   let level = 1; while (xp >= need(level + 1)) level++;
   const need0 = need(level), need1 = need(level + 1);
   // Racha semanal: vale completar todas las sesiones menos una
