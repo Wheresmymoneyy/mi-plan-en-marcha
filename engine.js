@@ -265,7 +265,8 @@ const SLOTS = {
 const SLOTNAME = { d: 'Desayuno', c: 'Comida', n: 'Cena', s: 'Colación' };
 function dayMenu(p, date, nut, foodSwaps = {}) {
   const n = daysBetween('2026-01-05', date), slots = SLOTS[p.meals] || SLOTS[3];
-  const opts = slots.map(([s]) => mealOptions(p, s));
+  const mine = slots.map((_, i) => { const c = p.custom?.[`${date}-${i}`]; return c && Object.keys(c.ing).every(k => F[k]) && allowed(p, c) ? c : null; }); // recetas hechas con la despensa
+  const opts = slots.map(([s], i) => mine[i] ? [{ ...mine[i], slot: s, custom: true }] : mealOptions(p, s));
   const compose = pick => {
     let kLeft = nut.kcal, pLeft = nut.protein, share = slots.reduce((a, s) => a + s[1], 0);
     const meals = slots.map(([slot, w], i) => {
@@ -348,7 +349,7 @@ function nextLoad(it, sessions) { // progresión doble: primero repeticiones, lu
 }
 
 // ---- Recompensas: premian hábitos, nunca kilos ----
-const THEMES = [['tartan', 'Tartán', 1], ['azul', 'Pista azul', 2], ['bosque', 'Bosque', 4], ['violeta', 'Violeta', 6], ['magenta', 'Magenta', 8]];
+const THEMES = [['tartan', 'Fucsia', 1], ['azul', 'Pista azul', 2], ['bosque', 'Bosque', 4], ['violeta', 'Violeta', 6], ['magenta', 'Naranja', 8]];
 function rewards(p, sessions, checkins, days, today) {
   const dayList = Object.entries(days);
   const meals = dayList.reduce((a, [, d]) => a + (d.meals || []).filter(Boolean).length, 0);

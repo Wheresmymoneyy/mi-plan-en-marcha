@@ -81,7 +81,7 @@
       + chips('cardio', 'checkbox', Object.entries(CARDIO), 'Cardio que sí harías'),
       f => f.days.length < 2 || f.days.length > 6 ? 'Elige entre 2 y 6 días.' : !f.cardio.length ? 'Elige al menos un tipo de cardio.' : ''],
     ['Tu comida', () => chips('diet', 'radio', [['omni', 'Como de todo'], ['vegetariano', 'Vegetariana'], ['vegano', 'Vegana']], 'Tipo de alimentación')
-      + chips('allergy', 'checkbox', [['huevo', 'Huevo'], ['lacteos', 'Lácteos'], ['gluten', 'Gluten'], ['pescado', 'Pescado'], ['nueces', 'Nueces y almendras'], ['cacahuate', 'Cacahuate'], ['soya', 'Soya']], 'Alergias o alimentos que evitas', 'El menú excluye estos ingredientes. Con alergia grave, revisa siempre las etiquetas.')
+      + chips('allergy', 'checkbox', [['huevo', 'Huevo'], ['lacteos', 'Lácteos'], ['gluten', 'Gluten'], ['pescado', 'Pescado y mariscos'], ['nueces', 'Nueces y almendras'], ['cacahuate', 'Cacahuate'], ['soya', 'Soya']], 'Alergias o alimentos que evitas', 'El menú excluye estos ingredientes. Con alergia grave, revisa siempre las etiquetas.')
       + chips('meals', 'radio', [[3, '3 comidas'], [4, '3 y una colación'], [5, '3 y dos colaciones']], 'Comidas al día')
       + chips('cook', 'radio', [[15, 'Hasta 15 min'], [30, 'Hasta 30 min']], 'Tiempo para cocinar cada vez'), () => ''],
   ];
@@ -90,7 +90,7 @@
 
   function formView() {
     const f = ui.form, [title, body] = STEPS[ui.step], last = ui.step === STEPS.length - 1;
-    return `<header><div class="in"><div class="top"><b>${S.profile ? 'Actualizar mi plan' : 'Mi plan en marcha'}</b>${S.profile ? '<button data-a="cancel">Cancelar</button>' : ''}</div><h1>${title}</h1>${ui.step === 0 && !S.profile ? '<p style="margin-top:10px">Seis pasos y tendrás tu entrenamiento y tu menú de la semana.</p>' : ''}<div class="steps" role="img" aria-label="Paso ${ui.step + 1} de ${STEPS.length}">${STEPS.map((_, i) => `<i class="${i <= ui.step ? 'on' : ''}"></i>`).join('')}</div></div></header>
+    return `<header><div class="in"><div class="top"><b>${S.profile ? 'Actualizar mi plan' : 'Mi plan en marcha'}</b>${S.profile ? '<button data-a="cancel">Cancelar</button>' : ''}</div><h1>${title}</h1>${ui.step === 0 && !S.profile ? '<p style="margin-top:10px">Seis pasos y tendrás tu entrenamiento y tu menú de la semana.</p>' : ''}<div class="steps" role="img" aria-label="Paso ${ui.step + 1} de ${STEPS.length}">${STEPS.map((_, i) => `<i class="${i <= ui.step ? 'on' : ''}"></i>`).join('')}</div>${ART.scene(['run', 'calf', 'rest', 'climb', 'squat', 'c'][ui.step])}</div></header>
     <main class="in"><section class="stack" style="gap:28px">${body(f)}<p class="err" id="ferr" role="alert"></p><div class="row">${ui.step ? '<button data-a="back">Atrás</button>' : ''}<button class="pri" data-a="next">${last ? 'Crear mi plan' : 'Continuar'}</button></div>${ui.step === 0 && !S.profile ? '<p class="mut sm">Este plan orienta a adultos sanos y no sustituye a un médico ni a un nutriólogo.</p>' : ''}</section>${ui.step === 0 && !S.profile ? installHelp() : ''}</main>`;
   }
   function formHints() {
@@ -123,16 +123,8 @@
     render(); scrollTo(0, 0); toast(old ? 'Plan actualizado.' : 'Tu plan está listo.');
   }
 
-  // ---- Encabezado con pista ----
-  const lane = (inset, frac, color) => {
-    const a = `x="${inset}" y="${inset}" width="${440 - inset * 2}" height="${250 - inset * 2}" rx="${125 - inset}" fill="none"`;
-    return `<rect ${a} stroke="var(--deep)" stroke-width="17"/><rect ${a} stroke="${color}" stroke-width="17" pathLength="100" stroke-dasharray="${clamp(frac, 0, 1) * 100} 100.5" ${frac > 0 ? '' : 'visibility="hidden"'}/>`;
-  };
-  function oval(rows) {
-    const col = ['#ffe14d', '#fff', '#ffb9a6'];
-    return `<svg class="oval" viewBox="0 0 440 250" role="img" aria-label="${rows.map(r => `${r[0]}: ${r[1]}`).join('. ')}">${rows.map((r, i) => lane(11 + i * 21, r[2], col[i])).join('')}
-    ${rows.map((r, i) => `<text x="104" y="${100 + i * 32}" fill="${col[i]}" font-size="19" font-weight="600">${r[0]}</text><text x="336" y="${100 + i * 32}" text-anchor="end" fill="#fff" font-size="19" font-weight="600">${r[1]}</text>`).join('')}</svg>`;
-  }
+  // ---- Banners ----
+  const go2 = (tab, art, t, sub, frac) => `<button class="ban b-${tab}" data-a="${tab === 'check' ? 'check' : 'tab'}" data-v="${tab}"><span><b>${t}</b><small>${sub}</small></span>${ART.tile(art)}${frac == null ? '' : `<i class="fill"><i style="width:${clamp(frac, 0, 1) * 100}%"></i></i>`}</button>`;
   const top = t => `<div class="top"><b>${t}</b><button data-a="tab" data-v="perfil">Perfil</button></div>`;
 
   function due() {
@@ -151,15 +143,15 @@
     const head = fin ? 'Sesión de hoy completada' : td ? td.session.name : 'Hoy toca descansar';
     const sub = fin ? `${fin.name}. Buen trabajo${p.name ? ', ' + esc(p.name) : ''}.` : td ? `${td.session.min} min, intensidad ${td.session.intensity}${pl.light ? '. Semana ligera para recuperarte' : ''}.` : `El músculo se recupera hoy. Siguiente: ${next.session.name.toLowerCase()}, el ${DAYL[next.dw]}.`;
     const review = daysBetween(p.reviewed || p.start, t) >= 28;
-    return `<header><div class="in">${top(`${DAYL[dow(t)][0].toUpperCase() + DAYL[dow(t)].slice(1)} ${nice(t)}`)}<div class="hero"><div><h1>${head}</h1><p>${sub}</p><div class="row" style="margin-top:18px">${ui.live ? '<button class="pri" data-a="tab" data-v="entreno">Continuar sesión</button>' : td && !fin ? '<button class="pri" data-a="tab" data-v="entreno">Ver sesión de hoy</button>' : '<button data-a="tab" data-v="entreno">Ver la semana</button>'}</div></div>
-      ${oval([['Entrenos', `${done} de ${pl.days.length}`, done / pl.days.length], ['Comidas', `${mealsDone} de ${menu.meals.length}`, mealsDone / menu.meals.length], ['Pasos', `${fmt((d.steps || 0) / 1000, 1)} de ${fmt(sg / 1000, 1)} mil`, (d.steps || 0) / sg]])}</div></div></header>
+    const art = fin ? 'cheer' : td ? ART.session(td.session) : 'rest';
+    return `<header class="big-h"><div class="in">${top(`${DAYL[dow(t)][0].toUpperCase() + DAYL[dow(t)].slice(1)} ${nice(t)}`)}<h1>${head}</h1><p class="lead">${sub}</p><div class="cta">${ui.live ? '<button class="pri" data-a="tab" data-v="entreno">Continuar</button>' : td && !fin ? '<button class="pri" data-a="tab" data-v="entreno">Ver sesión</button>' : '<button class="pri" data-a="tab" data-v="entreno">Ver semana</button>'}</div>${ART.scene(art)}</div></header>
     <main class="in">
       ${fl.stop ? '<section><div class="warn stack"><p>Marcaste síntomas que un médico debe revisar. Tu plan solo incluye caminata suave por ahora.</p><div><button data-a="cleared">Mi médico ya me autorizó</button></div></div></section>' : ''}
       ${due() ? `<section class="row sp"><div><h2>Toca revisión</h2><p>${fl.noNumbers ? 'Cuéntame cómo te sientes' : 'Registra tu peso y cómo te sientes'} para ajustar el plan.</p></div><button class="pri" data-a="check">Hacer revisión</button></section>` : ''}
       ${review ? '<section class="row sp"><div><h2>Pasaron 4 semanas</h2><p>Confirma tu meta, tus horarios y tu tiempo disponible.</p></div><button class="pri" data-a="edit">Repasar formulario</button></section>' : ''}
+      <section class="bans">${go2('entreno', 'lift', 'Entrenos', `${done} de ${pl.days.length} esta semana`, done / pl.days.length)}${go2('comida', 'c', 'Comida', `${mealsDone} de ${menu.meals.length} hoy`, mealsDone / menu.meals.length)}${go2('progreso', 'climb', 'Progreso', p.goal === 'grasa' || p.goal === 'musculo' ? GOALS[p.goal] : 'Tus marcas')}${go2('logros', 'cheer', 'Logros', `Nivel ${R.level}, racha de ${R.streak}`, (R.xp - R.from) / (R.to - R.from))}</section>
       <section class="two"><div><h2>Registro de hoy</h2><div class="grid" style="margin-top:14px"><div><label for="steps">Pasos</label><input id="steps" data-day="steps" type="number" inputmode="numeric" min="0" max="80000" value="${d.steps ?? ''}" placeholder="Meta: ${fmt(sg)}"></div><div><label for="sleep">Horas de sueño</label><input id="sleep" data-day="sleep" type="number" inputmode="decimal" min="0" max="16" step=".5" value="${d.sleep ?? ''}" placeholder="Meta: 7 o más"></div></div></div>
       <div><h2>Comidas de hoy</h2>${menu.meals.map(m => `<div class="row" style="flex-wrap:nowrap;margin-top:10px"><button class="ck" style="width:46px;flex:none" data-a="ate" data-d="${t}" data-i="${m.i}" aria-pressed="${!!d.meals?.[m.i]}" aria-label="Marcar ${esc(m.name)}">${d.meals?.[m.i] ? 'Sí' : ''}</button><span><b>${SLOTNAME[m.slot]}.</b> ${m.name}</span></div>`).join('')}<button class="txt" data-a="tab" data-v="comida">Ver cantidades y recetas</button></div></section>
-      <section class="row sp"><div><h2>Nivel ${R.level}</h2><p class="mut">${fmt(R.xp)} puntos. Faltan ${fmt(R.to - R.xp)} para el nivel ${R.level + 1}. Racha: ${R.streak} ${R.streak === 1 ? 'semana' : 'semanas'}.</p></div><button data-a="tab" data-v="logros">Ver logros</button></section>
     </main>`;
   }
 
@@ -180,11 +172,11 @@
     const mon = monday(o.date);
     const week = DAY.map((l, i) => { const x = pl.days.find(z => z.dw === i), dt = addDays(mon, i), dn = doneOn(dt);
       return `<button data-a="day" data-v="${dt}" ${x ? '' : 'disabled'} class="${dn ? 'done' : ''} ${x && dt === o.date ? 'sel' : ''}" aria-label="${DAYL[i]}: ${dn ? 'completado' : x ? x.session.name : 'descanso'}"><span>${l}</span><b>${+dt.slice(8)}</b><small>${dn ? 'Hecho' : x ? (x.kind === 'S' ? 'Fuerza' : 'Cardio') : ''}</small></button>`; }).join('');
-    return `<header><div class="in">${top(`Semana ${pl.wk + 1}`)}<h1>${s.name}</h1><p style="margin-top:8px">${DAYL[o.dw][0].toUpperCase() + DAYL[o.dw].slice(1)} ${nice(o.date)}. ${s.min} min, intensidad ${s.intensity}.${pl.light ? ' Semana ligera: menos series para llegar con energía al siguiente bloque.' : ''}</p><div class="row" style="margin-top:16px"><button class="pri" data-a="start">Empezar sesión</button></div></div></header>
+    return `<header class="big-h"><div class="in">${top(`Semana ${pl.wk + 1}`)}<h1>${s.name}</h1><p style="margin-top:8px">${DAYL[o.dw][0].toUpperCase() + DAYL[o.dw].slice(1)} ${nice(o.date)}. ${s.min} min, intensidad ${s.intensity}.${pl.light ? ' Semana ligera: menos series para llegar con energía al siguiente bloque.' : ''}</p><div class="cta"><button class="pri" data-a="start">Empezar</button></div>${ART.scene(ART.session(s))}</div></header>
     <main class="in"><section class="stack"><div class="week">${week}</div>
       <div class="grid"><div><label for="omin">Tiempo que tienes</label><select id="omin" data-o="min">${[15, 20, 30, 45, 60, 75].map(m => `<option ${m === s.min ? 'selected' : ''} value="${m}">${m} min</option>`).join('')}</select></div><div><label for="oint">Intensidad de hoy</label><select id="oint" data-o="int" ${fl.stop ? 'disabled' : ''}>${['suave', 'moderada', ...(fl.condition ? [] : ['alta'])].map(m => `<option ${m === s.intensity ? 'selected' : ''} value="${m}">${m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></div></div><p class="mut sm">Cambia estos valores solo para esta sesión. Tu plan base queda igual.</p></section>
       <section><h2>Qué vas a hacer</h2><p style="margin:10px 0 14px"><b>Calentamiento, ${s.warm} min.</b> ${s.type === 'S' ? 'Movilidad y una serie ligera del primer ejercicio.' : 'Empieza muy suave y sube poco a poco.'}</p>
-      ${s.type === 'S' ? (s.superset ? '<p class="note">Alterna los ejercicios de dos en dos para ahorrar descanso.</p><br>' : '') + s.items.map(it => { const e = EX.find(x => x.id === it.id), nx = nextLoad(it, sessions()); return `<div class="ex"><div class="row sp" style="flex-wrap:nowrap;align-items:start"><div><h3>${e.name}</h3><p>${it.sets} ${it.sets > 1 ? 'series' : 'serie'} de ${it.lo} a ${it.hi} ${it.sec ? 'segundos' : 'repeticiones'}. Descansa ${it.rest} s.</p></div><button data-a="swap" data-slot="${it.slot}" data-id="${it.id}" aria-label="Cambiar ${e.name}">Cambiar</button></div><p class="mut" style="margin-top:4px">${e.cue}</p><p class="sm" style="margin-top:4px">${nx.tip} ${vid(e)}</p></div>`; }).join('')
+      ${s.type === 'S' ? (s.superset ? '<p class="note">Alterna los ejercicios de dos en dos para ahorrar descanso.</p><br>' : '') + s.items.map(it => { const e = EX.find(x => x.id === it.id), nx = nextLoad(it, sessions()); return `<div class="ex pic"><div class="thumb">${ART.tile(ART.pat(e.pat))}</div><div><div class="row sp" style="align-items:start"><div><h3>${e.name}</h3><p>${it.sets} ${it.sets > 1 ? 'series' : 'serie'} de ${it.lo} a ${it.hi} ${it.sec ? 'segundos' : 'repeticiones'}. Descansa ${it.rest} s.</p></div><button data-a="swap" data-slot="${it.slot}" data-id="${it.id}" aria-label="Cambiar ${e.name}">Cambiar</button></div><p class="mut" style="margin-top:4px">${e.cue}</p><p class="sm" style="margin-top:4px">${nx.tip} ${vid(e)}</p></div></div>`; }).join('')
         + `<p class="ex"><b>Esfuerzo.</b> Termina cada serie sintiendo que podrías hacer ${s.items[0]?.rir} ${s.items[0]?.rir === 1 ? 'repetición' : 'repeticiones'} más con buena técnica.</p>` + (s.finisher ? `<p class="ex"><b>Cierre de cardio, ${s.finisher} min.</b> A un ritmo en el que puedas conversar.</p>` : '')
         : `<p class="ex">${s.text}</p>`}
       ${s.cool ? `<p class="ex"><b>Enfriamiento, ${s.cool} min.</b> Baja el ritmo y respira.</p>` : ''}<p class="warn" style="margin-top:8px">Detente si sientes dolor de pecho, mareo o dolor agudo.</p></section>
@@ -196,22 +188,44 @@
 
   function liveView() {
     const L = ui.live, s = L.s;
-    return `<header><div class="in"><div class="top"><b>Sesión en curso</b><button data-a="quit">${ui.ask === 'quit' ? 'Toca otra vez para descartar' : 'Descartar'}</button></div><h1>${s.name}</h1><p style="margin-top:8px">Calienta ${s.warm} min. ${s.type === 'S' ? 'Marca cada serie al terminarla y el descanso empieza solo.' : ''}</p></div></header>
-    <main class="in"><section>${s.type === 'S' ? s.items.map(it => `<div class="ex"><h3>${exName(it.id)}</h3><p class="mut sm">${it.lo} a ${it.hi} ${it.sec ? 'segundos' : 'repeticiones'}, deja ${it.rir} en reserva.</p>
+    return `<header><div class="in"><div class="top"><b>Sesión en curso</b><button data-a="quit">${ui.ask === 'quit' ? 'Toca otra vez para descartar' : 'Descartar'}</button></div><h1>${s.name}</h1><p style="margin-top:8px">Calienta ${s.warm} min. ${s.type === 'S' ? 'Marca cada serie al terminarla y el descanso empieza solo.' : ''}</p>${s.type === 'C' ? ART.scene(ART.session(s)) : ''}</div></header>
+    <main class="in"><section>${s.type === 'S' ? s.items.map(it => `<div class="ex"><div class="thumb" style="float:right;margin-left:12px">${ART.tile(ART.pat(EX.find(e => e.id === it.id).pat))}</div><h3>${exName(it.id)}</h3><p class="mut sm">${it.lo} a ${it.hi} ${it.sec ? 'segundos' : 'repeticiones'}, deja ${it.rir} en reserva.</p>
       ${L.log[it.id].map((x, j) => `<div class="set"><span style="padding-bottom:12px">Serie ${j + 1}</span><label class="sm">Peso, kg<input id="kg-${it.id}-${j}" data-l="kg" data-id="${it.id}" data-j="${j}" type="number" inputmode="decimal" min="0" max="500" step=".5" value="${esc(x.kg)}"></label><label class="sm">${it.sec ? 'Segundos' : 'Reps'}<input id="rp-${it.id}-${j}" data-l="reps" data-id="${it.id}" data-j="${j}" type="number" inputmode="numeric" min="0" max="600" value="${esc(x.reps)}"></label><button class="ck" data-a="set" data-id="${it.id}" data-j="${j}" data-rest="${it.rest}" aria-pressed="${!!x.ok}" aria-label="Serie ${j + 1} de ${exName(it.id)}">${x.ok ? 'Hecha' : 'Listo'}</button></div>`).join('')}</div>`).join('') + (s.finisher ? `<p class="ex"><b>Cierre de cardio:</b> ${s.finisher} min a ritmo cómodo.</p>` : '') : `<p style="font-size:19px">${s.text}</p>`}</section>
     <section class="stack"><h2>Al terminar</h2><div class="grid"><div><label for="lmin">Minutos totales</label><input id="lmin" data-m="min" type="number" inputmode="numeric" min="1" max="300" value="${esc(L.min)}"></div><div><label for="lrpe">Esfuerzo</label><select id="lrpe" data-m="rpe">${[[2, 'Muy ligero'], [4, 'Ligero'], [6, 'Moderado'], [8, 'Fuerte'], [10, 'Máximo']].map(([v, n]) => `<option value="${v}" ${+L.rpe === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div><p class="err" id="lerr" role="alert"></p><div><button class="pri" data-a="finish">Guardar sesión</button></div></section></main>`;
   }
 
   // ---- Comida ----
+  // ---- Cocinar con lo que tengo ----
+  const homeSlots = p => (SLOTS[p.meals] || SLOTS[3]).map(([s, w], i) => ({ s, w, i }));
+  function homeIdeas() {
+    const p = P(), n = nut(), H = ui.home, all = homeSlots(p), have = p.pantry || [];
+    if (H.slot !== 'dia') { const x = all.find(z => z.s === H.slot); return ideas(p, have, x.s, n.kcal * x.w, n.protein * x.w).map(r => ({ ...r, i: x.i })); }
+    const mains = [], names = [];
+    return all.map(x => { const l = ideas(p, have, x.s, n.kcal * x.w, n.protein * x.w, mains).filter(r => !names.includes(r.name)), r = l[H.page % Math.max(1, Math.min(4, l.length))]; if (!r) return null; mains.push(r.main); names.push(r.name); return { ...r, i: x.i }; }).filter(Boolean);
+  }
+  function homeView() {
+    const p = P(), H = ui.home, have = p.pantry || [], hide = flags(p).noNumbers, sl = [...new Set(homeSlots(p).map(x => x.s))];
+    if (H.step === 1) return `<header><div class="in"><div class="top"><b>Cocinar con lo que tengo</b><button data-a="unhome">Cerrar</button></div><h1>¿Qué tienes en casa?</h1><p class="lead">Marca lo que haya. Lo recuerdo para la próxima vez.</p>${ART.scene('c')}</div></header>
+      <main class="in"><section class="stack" style="gap:26px"><fieldset><legend>¿Para qué comida?</legend><div class="chips">${[...sl.map(s => [s, SLOTNAME[s]]), ['dia', 'Todo el día']].map(([v, t]) => `<label><input type="radio" name="hs" id="hs-${v}" data-hs="${v}" ${H.slot === v ? 'checked' : ''}>${t}</label>`).join('')}</div></fieldset>
+      ${GROUPS.map(g => { const l = Object.keys(F).filter(k => F[k].g === g && foodOk(p, k)); return l.length ? `<fieldset><legend>${g}</legend><div class="chips">${l.map(k => `<label><input type="checkbox" id="h-${k}" data-h="${k}" ${have.includes(k) ? 'checked' : ''}>${cap1(LABEL(k))}</label>`).join('')}</div></fieldset>` : ''; }).join('')}
+      <p class="mut sm">Doy por hecho que tienes agua, sal, ajo, limón y especias. No muestro lo que evitas por alergia o por tu tipo de dieta.</p><p class="err" id="herr" role="alert"></p><div class="row"><button class="pri" data-a="cook">Ver recetas</button><button data-a="clearp">Desmarcar todo</button></div></section></main>`;
+    const all = homeIdeas(), day = H.slot === 'dia', pages = Math.max(1, Math.ceil(all.length / 3)), page = day ? all : all.slice(H.page % pages * 3, H.page % pages * 3 + 3), near = day ? [] : almost(p, have, H.slot), short = day ? homeSlots(p).length - all.length : 0;
+    return `<header><div class="in"><div class="top"><b>${day ? 'Todo el día' : SLOTNAME[H.slot]}</b><button data-a="unhome">Cerrar</button></div><h1>${all.length ? (day ? 'Tu día con lo que tienes' : 'Esto puedes cocinar') : 'Falta un poco más'}</h1><p class="lead">${all.length ? (hide ? 'Solo usa ingredientes que marcaste.' : 'Solo usa ingredientes que marcaste, con cantidades para tu plan.') : H.slot === 's' ? 'Marca fruta con yogur, nueces o crema de cacahuate.' : 'Marca al menos una proteína y una base como tortilla, arroz o pan.'}</p><div class="cta"><button class="pri" data-a="rehome">Cambiar ingredientes</button></div>${ART.scene(all[0] ? ART.dish(all[0]) : 'c')}</div></header>
+      <main class="in">${all.length ? `<section>${page.map(r => { const low = !hide && r.t.p < nut().protein * homeSlots(p).find(x => x.i === r.i).w * .7; return `<div class="dish s-${r.slot}"><b>${day ? SLOTNAME[r.slot] : `${r.min} min`}</b>${ART.tile(ART.dish(r))}</div><div style="padding:14px 0"><h3>${r.name}</h3><p class="mut sm">${day ? `${r.min} min` : ''}${day && !hide ? ', ' : ''}${hide ? '' : `${fmt(r.t.k)} kcal, ${fmt(r.t.p)} g de proteína`}</p><ul>${Object.entries(r.g).map(([k, g]) => `<li>${F[k].n}${hide ? '' : `: ${qty(k, g)}`}</li>`).join('')}</ul><p>${r.how}</p>${!Object.keys(r.g).some(k => F[k].r === 'v') ? '<p class="note" style="margin-top:10px">No lleva verdura ni fruta. Si consigues, añade la que sea.</p>' : ''}${low ? '<p class="note" style="margin-top:10px">Queda corta en proteína. Si puedes, súmale huevo, frijoles, yogur o la fuente que toleres.</p>' : ''}${day ? '' : `<button class="pri" style="margin-top:12px" data-a="use" data-id="${esc(r.id)}">Usar hoy</button>`}</div>`; }).join('')}
+      <div class="row">${day ? '<button class="pri" data-a="useday">Usar este menú hoy</button>' : ''}${day || pages > 1 ? '<button data-a="more">Ver otras ideas</button>' : ''}</div>${short ? `<p class="note" style="margin-top:14px">No alcanzó para ${short === 1 ? 'una comida' : `${short} comidas`}. En esas se queda el plato de tu plan.</p>` : ''}${hide ? '' : '<p class="mut sm" style="margin-top:14px">Los pesos son del alimento cocido. Si pesas carne cruda, usa cerca de una cuarta parte más.</p>'}</section>` : ''}
+      ${near.length ? `<section><h2>Con un ingrediente más</h2>${near.map(x => `<p style="margin-top:10px"><b>${x.m.name}.</b> Te falta ${LABEL(x.miss[0])}.</p>`).join('')}</section>` : ''}</main>`;
+  }
+
   function comida() {
+    if (ui.home) return homeView();
     const p = P(), fl = flags(p), n = nut(), t = today(), date = ui.foodDay || t, mon = monday(t), D = days()[date] || {}, M = dayMenu(p, date, n, p.food), hide = fl.noNumbers;
     const low = M.total.p < n.protein * .85;
     const list = shopping(p, mon, n, p.food);
-    return `<header><div class="in">${top(date === t ? 'Menú de hoy' : `Menú del ${DAYL[dow(date)]}`)}${hide ? '<h1>Comer variado y suficiente</h1><p style="margin-top:8px">Llena medio plato con verduras y fruta, una cuarta parte con granos o leguminosas y otra con proteína.</p>' : `<h1>${fmt(n.kcal)} kcal al día</h1><div class="facts" style="margin-top:16px">${[['Proteína', n.protein], ['Carbohidratos', n.carbs], ['Grasas', n.fat], ['Fibra', n.fiber]].map(([l, x]) => `<div><span class="big">${x} g</span>${l}</div>`).join('')}</div>`}</div></header>
-    <main class="in"><section><div class="week">${DAY.map((l, i) => { const d = addDays(mon, i); return `<button data-a="fday" data-v="${d}" class="${d === date ? 'sel' : ''}" aria-label="${DAYL[i]}"><span>${l}</span><b>${+d.slice(8)}</b></button>`; }).join('')}</div></section>
+    return `<header><div class="in">${top(date === t ? 'Menú de hoy' : `Menú del ${DAYL[dow(date)]}`)}${hide ? '<h1>Comer variado y suficiente</h1><p style="margin-top:8px">Llena medio plato con verduras y fruta, una cuarta parte con granos o leguminosas y otra con proteína.</p>' : `<h1>${fmt(n.kcal)} kcal al día</h1><div class="facts" style="margin-top:16px">${[['Proteína', n.protein], ['Carbohidratos', n.carbs], ['Grasas', n.fat], ['Fibra', n.fiber]].map(([l, x]) => `<div><span class="big">${x} g</span>${l}</div>`).join('')}</div>`}${ART.scene('c')}</div></header>
+    <main class="in"><section class="stack"><button class="ban wide b-comida" data-a="home"><span><b>Cocinar con lo que tengo</b><small>Dime qué hay en casa y armo una receta para tu plan.</small></span>${ART.tile('c')}</button><div class="week">${DAY.map((l, i) => { const d = addDays(mon, i); return `<button data-a="fday" data-v="${d}" class="${d === date ? 'sel' : ''}" aria-label="${DAYL[i]}"><span>${l}</span><b>${+d.slice(8)}</b></button>`; }).join('')}</div></section>
     <section><h2>${date === t ? 'Hoy' : DAYL[dow(date)][0].toUpperCase() + DAYL[dow(date)].slice(1)}</h2>${hide ? '' : `<p class="mut" style="margin:6px 0 12px">Este menú suma ${fmt(M.total.k)} kcal, ${fmt(M.total.p)} g de proteína y ${fmt(M.total.fb)} g de fibra.${low ? ' Queda corto en proteína: cambia algún plato o añade una ración de la fuente que toleres.' : ''}</p>`}
-    ${M.meals.map(m => `<div class="meal"><button class="ck" data-a="ate" data-d="${date}" data-i="${m.i}" aria-pressed="${!!D.meals?.[m.i]}" ${date > t ? 'disabled' : ''} aria-label="Marcar ${m.name}">${D.meals?.[m.i] ? 'Sí' : ''}</button><div><p class="mut sm">${SLOTNAME[m.slot]}, ${m.min} min${hide ? '' : `, ${fmt(m.t.k)} kcal, ${fmt(m.t.p)} g de proteína`}</p><h3>${m.name}</h3><ul>${Object.entries(m.g).map(([k, g]) => `<li>${F[k].n}${hide ? '' : `: ${qty(k, g)}`}</li>`).join('')}</ul><p>${m.how}</p>${m.count > 1 ? `<button class="txt" data-a="food" data-k="${date}-${m.i}">Cambiar plato</button>` : ''}</div></div>`).join('')}</section>
-    <section class="two"><div><h2>Lista del súper</h2><p class="mut sm" style="margin:6px 0">De esta semana, para una persona. ${hide ? '' : 'Los pesos son del alimento ya cocido, salvo avena y soya.'}</p>${Object.entries(list).map(([g, l]) => `<details><summary>${g}</summary><ul>${l.map(([k, q]) => `<li>${F[k].n}${hide ? '' : `: ${F[k].u ? Math.ceil(q / F[k].u[0]) + ' ' + F[k].u[2] : q >= 1000 ? fmt(q / 1000, 1) + ' kg' : q + ' g'}`}</li>`).join('')}</ul></details>`).join('')}<button data-a="copylist" style="margin-top:8px">Copiar lista</button></div>
+    ${M.meals.map(m => `<div class="dish s-${m.slot}"><b>${SLOTNAME[m.slot]}</b>${ART.tile(ART.dish(m))}</div><div class="meal"><button class="ck" data-a="ate" data-d="${date}" data-i="${m.i}" aria-pressed="${!!D.meals?.[m.i]}" ${date > t ? 'disabled' : ''} aria-label="Marcar ${m.name}">${D.meals?.[m.i] ? 'Sí' : ''}</button><div><p class="mut sm">${m.min} min${hide ? '' : `, ${fmt(m.t.k)} kcal, ${fmt(m.t.p)} g de proteína`}</p><h3>${m.name}</h3><ul>${Object.entries(m.g).map(([k, g]) => `<li>${F[k].n}${hide ? '' : `: ${qty(k, g)}`}</li>`).join('')}</ul><p>${m.how}</p>${m.custom ? `<button class="txt" data-a="uncustom" data-k="${date}-${m.i}">Volver al plato del plan</button>` : m.count > 1 ? `<button class="txt" data-a="food" data-k="${date}-${m.i}">Cambiar plato</button>` : ''}</div></div>`).join('')}</section>
+    <section class="two"><div><h2>Lista del súper</h2><p class="mut sm" style="margin:6px 0">De esta semana, para una persona. ${hide ? '' : 'Los pesos son del alimento ya cocido, salvo avena y soya.'}</p>${Object.entries(list).map(([g, l]) => `<details><summary>${g}</summary><ul>${l.map(([k, q]) => `<li>${F[k].n}${(p.pantry || []).includes(k) ? ' <b>(marcado en casa)</b>' : ''}${hide ? '' : `: ${F[k].u ? Math.ceil(q / F[k].u[0]) + ' ' + F[k].u[2] : q >= 1000 ? fmt(q / 1000, 1) + ' kg' : q + ' g'}`}</li>`).join('')}</ul></details>`).join('')}<button data-a="copylist" style="margin-top:8px">Copiar lista</button></div>
     <div class="stack"><h2>Reglas simples</h2>${hide ? '' : `<p>${{ grasa: `El plan come unas ${fmt(n.tdee - n.kcal)} kcal menos de lo que gastas. Más recorte pondría en riesgo tu músculo.`, musculo: `El plan suma unas ${fmt(n.kcal - n.tdee)} kcal a tu gasto. Más no acelera el músculo y sí puede añadir grasa.` }[p.goal] || 'El plan se mantiene cerca de lo que gastas.'}</p>${n.notes.map(x => `<p class="note">${x}</p>`).join('')}<p>Tu gasto estimado es de ${fmt(n.tdee)} kcal. Puede variar más de 10%, y tus revisiones lo corrigen.</p>`}<p>Reparte la proteína entre tus comidas y toma agua según tu sed; más si sudas mucho.</p><p>Reduce refrescos y ultraprocesados antes de preocuparte por detalles.</p>${p.diet === 'vegano' ? '<p class="note">En una dieta vegana necesitas suplemento o alimentos fortificados con vitamina B12.</p>' : ''}</div></section></main>`;
   }
 
@@ -237,7 +251,7 @@
     const title = fl.noNumbers ? 'Tu constancia' : w.length > 1 ? (Math.abs(diff) < .1 ? 'Tu peso se mantiene' : `${fmt(Math.abs(diff), 1)} kg ${diff < 0 ? 'menos' : 'más'} desde que empezaste`) : 'Aquí verás tu avance';
     const weeks = [...Array(8)].map((_, i) => { const m = addDays(monday(t), (i - 7) * 7); return [m, new Set(sessions().filter(s => s.date >= m && s.date < addDays(m, 7)).map(s => s.date)).size]; }).filter(x => x[0] >= monday(p.start));
     const b = bests(sessions()).sort((a, z) => a.date < z.date ? 1 : -1).slice(0, 10);
-    return `<header><div class="in">${top('Progreso')}<h1>${title}</h1>${!fl.noNumbers && p.target ? `<p style="margin-top:8px">${n.eta ? `A este ritmo llegarías a ${fmt(p.target, 1)} kg en unas ${n.eta} semanas, cerca del ${nice(addDays(t, n.eta * 7))}.` : `Meta: ${fmt(p.target, 1)} kg.`}</p>` : ''}<div style="margin-top:16px"><button class="pri" data-a="check">Nueva revisión</button></div></div></header>
+    return `<header><div class="in">${top('Progreso')}<h1>${title}</h1>${!fl.noNumbers && p.target ? `<p style="margin-top:8px">${n.eta ? `A este ritmo llegarías a ${fmt(p.target, 1)} kg en unas ${n.eta} semanas, cerca del ${nice(addDays(t, n.eta * 7))}.` : `Meta: ${fmt(p.target, 1)} kg.`}</p>` : ''}<div class="cta"><button class="pri" data-a="check">Nueva revisión</button></div>${ART.scene('climb')}</div></header>
     <main class="in">${fl.noNumbers || !w.length ? '' : `<section><h2>Peso, kg</h2><svg id="wchart" style="width:100%;height:260px;display:block;margin-top:14px" role="img" aria-label="Peso por fecha: ${w.map(x => `${nice(x.date)} ${x.weight}`).join(', ')}"></svg>${w.length < 3 ? '<p class="mut sm" style="margin-top:8px">Con tres registros en dos semanas o más podré ver tu tendencia. El peso sube y baja cada día por agua y comida.</p>' : ''}</section>`}
     ${adv ? `<section class="stack"><h2>${adv.add ? 'Ajuste sugerido' : 'Tu plan va bien así'}</h2><p>Tu tendencia es de ${adv.rate > 0 ? '+' : ''}${fmt(adv.rate, 2)} kg por semana; el plan esperaba ${n.rate > 0 ? '+' : ''}${fmt(n.rate, 2)}. ${adv.why}</p>${adv.add ? `<div><button class="pri" data-a="adj" data-v="${adv.add}">${adv.add > 0 ? 'Sumar' : 'Restar'} ${Math.abs(adv.add)} kcal al día</button></div>` : ''}</section>` : ''}
     <section class="two"><div><h2>Sesiones por semana</h2>${weeks.map(([m, k]) => `<div class="bar"><span>${nice(m)}</span><i><b style="width:${k / Math.max(7, p.days.length) * 100}%"></b></i><span>${k} de ${p.days.length}</span></div>`).join('')}</div>
@@ -253,15 +267,15 @@
 
   function logros() {
     const R = rewards(P(), sessions(), checkins(), days(), today()), f = (R.xp - R.from) / (R.to - R.from), won = R.badges.filter(b => b.won).length;
-    return `<header><div class="in">${top('Logros')}<div class="hero"><div><h1>Nivel ${R.level}</h1><p>Racha de ${R.streak} ${R.streak === 1 ? 'semana' : 'semanas'}. Mejor racha: ${R.best}. Puedes faltar a una sesión por semana sin perderla.</p></div>${oval([['Nivel ' + (R.level + 1), `${fmt(R.xp)} de ${fmt(R.to)}`, f], ['Insignias', `${won} de ${R.badges.length}`, won / R.badges.length], ['Sesiones', fmt(R.uniq), (R.uniq % 10) / 10 || (R.uniq ? 1 : 0)]])}</div></div></header>
+    return `<header><div class="in">${top('Logros')}<h1>Nivel ${R.level}</h1><p class="lead">${fmt(R.xp)} puntos. Faltan ${fmt(R.to - R.xp)} para el nivel ${R.level + 1}.</p><div class="lvl"><i style="width:${f * 100}%"></i></div><p class="lead">Racha de ${R.streak} ${R.streak === 1 ? 'semana' : 'semanas'}, la mejor fue de ${R.best}. ${won} de ${R.badges.length} insignias.</p>${ART.scene('cheer')}</div></header>
     <main class="in"><section><h2>Insignias</h2><div class="badges" style="margin-top:14px">${R.badges.map(b => `<div class="bibx ${b.won ? 'won' : ''}"><span class="bibn">${b.won ? fmt(b.goal) : `${fmt(b.v)}/${fmt(b.goal)}`}</span><b>${b.name}</b><br><span class="sm">${b.how}</span></div>`).join('')}</div></section>
     <section class="two"><div><h2>Colores de pista</h2><p style="margin:8px 0 12px">Cada nivel abre nuevos colores para toda la app.</p><div class="row">${R.themes.map(t => `<button class="row" data-a="theme" data-v="${t.id}" ${t.open ? '' : 'disabled'} aria-pressed="${S.profile.theme === t.id}"><i class="sw" data-c="${t.id}" style="background:var(--track)"></i>${t.name}${t.open ? (S.profile.theme === t.id ? ', en uso' : '') : `, nivel ${t.lv}`}</button>`).join('')}</div></div>
-    <div><h2>Cómo sumar puntos</h2>${[['Sesión completada', 50], ['Revisión', 40], ['Meta de pasos', 15], ['Comida del plan', 5], ['Dormir 7 h o más', 5]].map(([a, b]) => `<p class="row sp" style="margin-top:8px;max-width:none"><span>${a}</span><b>${b}</b></p>`).join('')}<p class="mut sm" style="margin-top:12px">Los puntos premian hábitos, no kilos perdidos. Cuenta una sesión por día.</p></div></section></main>`;
+    <div><h2>Cómo sumar puntos</h2>${[['Sesión completada', 50], ['Revisión', 40], ['Meta de pasos', 15], ['Comida del plan', 5], ['Dormir 7 h o más', 5]].map(([a, b]) => `<p class="row sp" style="margin-top:8px;max-width:none"><span>${a}</span><b>${b}</b></p>`).join('')}<p class="mut sm" style="margin-top:12px">Puedes faltar a una sesión por semana sin perder la racha. Los puntos premian hábitos, no kilos perdidos. Cuenta una sesión por día.</p></div></section></main>`;
   }
 
   function perfil() {
     const p = S.profile, eq = { b: 'bandas', m: 'mancuernas', p: 'barra de dominadas', g: 'gimnasio' };
-    return `<header><div class="in"><div class="top"><b>Perfil</b><button data-a="tab" data-v="hoy">Cerrar</button></div><h1>${esc(p.name) || GOALS[p.goal]}</h1><p style="margin-top:8px">${GOALS[p.goal]}. ${p.days.length} días por semana, ${p.minutes} min, intensidad ${p.intensity}. Equipo: ${p.equip.map(x => eq[x]).join(', ') || 'peso corporal'}.</p><div style="margin-top:16px"><button class="pri" data-a="edit">Cambiar mis respuestas</button></div></div></header>
+    return `<header><div class="in"><div class="top"><b>Perfil</b><button data-a="tab" data-v="hoy">Cerrar</button></div><h1>${esc(p.name) || GOALS[p.goal]}</h1><p style="margin-top:8px">${GOALS[p.goal]}. ${p.days.length} días por semana, ${p.minutes} min, intensidad ${p.intensity}. Equipo: ${p.equip.map(x => eq[x]).join(', ') || 'peso corporal'}.</p><div style="margin-top:16px"><button class="pri" data-a="edit">Cambiar mis respuestas</button></div>${ART.scene('walk')}</div></header>
     <main class="in"><section><h2>En qué se basa</h2><p style="margin:8px 0 14px">Cada regla del plan viene de guías oficiales o estudios revisados. El menú, la semana ligera y la elección de ejercicios son decisiones prácticas de diseño, no recetas clínicas.</p>${SOURCES.map(([t, d, a, u]) => `<details><summary>${t}</summary><p style="margin-top:6px">${d}</p><p class="sm"><a href="${u}" target="_blank" rel="noopener">${a}</a></p></details>`).join('')}</section>
     <section class="stack"><h2>Tus datos</h2><p>Se guardan solo en este teléfono: nadie más los recibe. Haz un respaldo de vez en cuando, porque se pierden si borras la app o cambias de celular.</p><div class="row"><button data-a="share">Guardar respaldo</button><button data-a="copy">Copiar respaldo</button><button data-a="wipe">${ui.ask === 'wipe' ? 'Toca otra vez para borrar todo' : 'Borrar todo'}</button></div><details><summary>Restaurar un respaldo</summary><label for="impf" style="margin-top:8px">Elige el archivo de respaldo</label><input id="impf" type="file" accept=".json,application/json,text/plain"><label for="imp" style="margin-top:12px">O pega el texto copiado</label><textarea id="imp" rows="4"></textarea><button data-a="import" style="margin-top:10px">Restaurar</button></details></section>${installHelp()}</main>`;
   }
@@ -272,14 +286,15 @@
     const open = [...document.querySelectorAll('details[open]>summary')].map(s => s.textContent);
     if (!S.profile && !ui.form) ui.form = { ...DEF };
     document.documentElement.dataset.c = S.profile?.theme || 'tartan';
-    $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--track').trim();
+    document.documentElement.dataset.tab = ui.form ? 'form' : ui.tab;
+    $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue(document.documentElement.dataset.tab === 'comida' ? '--c-comida' : ui.tab === 'progreso' ? '--c-progreso' : ui.tab === 'logros' ? '--c-logros' : '--track').trim();
     ro.disconnect();
     $('#app').innerHTML = ui.form ? formView() : VIEWS[ui.tab]() + `<nav aria-label="Secciones"><div>${[['hoy', 'Hoy'], ['entreno', 'Entreno'], ['comida', 'Comida'], ['progreso', 'Progreso'], ['logros', 'Logros']].map(([k, n]) => `<button data-a="tab" data-v="${k}" ${ui.tab === k ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</div></nav>`;
     document.querySelectorAll('summary').forEach(s => { if (open.includes(s.textContent)) s.parentElement.open = true; });
     if (ui.form) formHints();
     if ($('#wchart')) { ro.observe($('#wchart')); chart(); }
   }
-  const go = t => { ui.tab = t; ui.ask = null; render(); scrollTo(0, 0); };
+  const go = t => { ui.tab = t; ui.home = null; ui.ask = null; render(); scrollTo(0, 0); };
   const confirm2 = k => { if (ui.ask === k) { ui.ask = null; return true; } ui.ask = k; render(); return false; };
   const keepLive = () => lsSet('plan-live', ui.live);
 
@@ -290,6 +305,11 @@
   const levelUp = before => { const a = rewards(P(), sessions(), checkins(), days(), today()), nb = a.badges.filter((b, i) => b.won && !before.badges[i].won); return a.level > before.level ? `Subiste al nivel ${a.level}.` : nb.length ? `Nueva insignia: ${nb[0].name}.` : `+${a.xp - before.xp} puntos.`; };
   const snapR = () => rewards(P(), sessions(), checkins(), days(), today());
 
+  function useMeals(l) {
+    const d = today(), lim = addDays(d, -21), c = Object.fromEntries(Object.entries(S.profile.custom || {}).filter(([k]) => k.slice(0, 10) >= lim));
+    for (const r of l) c[`${d}-${r.i}`] = { id: r.id, name: r.name, min: r.min, how: r.how, ing: r.ing };
+    save('profile', '', { ...S.profile, custom: c }); ui.home = null; ui.foodDay = d; render(); scrollTo(0, 0); toast(l.length > 1 ? 'Tu menú de hoy usa lo que tienes.' : `${l[0].name}: ya está en tu menú de hoy.`);
+  }
   const A = {
     tab: b => go(b.dataset.v),
     next() { const e = STEPS[ui.step][2](ui.form); if (e) { $('#ferr').textContent = e; return; } if (ui.step === STEPS.length - 1) return finishForm(); ui.step++; lsSet('plan-form', { form: ui.form, step: ui.step }); render(); scrollTo(0, 0); },
@@ -306,6 +326,15 @@
       save('profile', '', { ...S.profile, swaps: { ...S.profile.swaps, [b.dataset.slot]: c.id } }); render(); toast(`Cambiado por ${c.name.toLowerCase()}.`);
     },
     food(b) { const k = b.dataset.k, lim = addDays(today(), -21), f = Object.fromEntries(Object.entries(S.profile.food || {}).filter(([d]) => d.slice(0, 10) >= lim)); f[k] = (f[k] || 0) + 1; save('profile', '', { ...S.profile, food: f }); render(); },
+    home() { const s = [...new Set(homeSlots(P()).map(x => x.s))], h = new Date().getHours(); ui.home = { step: 1, slot: h < 11 ? 'd' : h < 17 ? 'c' : 'n', page: 0 }; if (!s.includes(ui.home.slot)) ui.home.slot = s[0]; render(); scrollTo(0, 0); },
+    unhome() { ui.home = null; render(); scrollTo(0, 0); },
+    rehome() { ui.home.step = 1; render(); scrollTo(0, 0); },
+    clearp() { save('profile', '', { ...S.profile, pantry: [] }); render(); },
+    cook() { if ((S.profile.pantry || []).length < 2) { $('#herr').textContent = 'Marca al menos dos ingredientes.'; return; } ui.home.step = 2; ui.home.page = 0; render(); scrollTo(0, 0); },
+    more() { ui.home.page++; render(); scrollTo(0, 0); },
+    use(b) { useMeals(homeIdeas().filter(r => r.id === b.dataset.id)); },
+    useday() { useMeals(homeIdeas()); },
+    uncustom(b) { const c = { ...S.profile.custom }; delete c[b.dataset.k]; save('profile', '', { ...S.profile, custom: c }); render(); toast('Volvió el plato de tu plan.'); },
     ate(b) { const R = snapR(), d = b.dataset.d, m = [...(days()[d]?.meals || [])]; for (let i = 0; i <= +b.dataset.i; i++) m[i] = !!m[i]; m[b.dataset.i] = !m[b.dataset.i]; saveDay(d, { meals: m }); render(); if (m[b.dataset.i]) toast(levelUp(R)); },
     start() {
       const { s } = current(), log = {};
@@ -362,7 +391,9 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b); });
   document.addEventListener('input', e => {
     const t = e.target, d = t.dataset;
-    if (d.f) {
+    if (d.h) { const s = new Set(S.profile.pantry || []); t.checked ? s.add(d.h) : s.delete(d.h); save('profile', '', { ...S.profile, pantry: [...s] }); $('#herr').textContent = ''; }
+    else if (d.hs) ui.home.slot = d.hs;
+    else if (d.f) {
       const k = d.f, num = NUMK.includes(k);
       if (t.type === 'checkbox') { const v = num ? +t.value : t.value, s = new Set(ui.form[k]); t.checked ? s.add(v) : s.delete(v); ui.form[k] = [...s]; }
       else ui.form[k] = t.value === '' ? '' : num ? +t.value : t.value;
