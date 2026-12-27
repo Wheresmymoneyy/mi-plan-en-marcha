@@ -420,8 +420,16 @@ function rewards(p, sessions, checkins, days, today) {
   const uniq = new Set(sessions.map(s => s.date)).size;
   const plus = new Set(sessions.filter(s => s.extra && sessions.some(o => o !== s && o.date === s.date)).map(s => s.date)).size; // actividad además de la sesión
   const habits = dayList.reduce((a, [, x]) => a + Math.min(4, (x.habits || []).length), 0);
-  const first = checkins.some(c => c.first) ? 1 : 0; // el peso del formulario cuenta como primera revisión
-  const parts = [['Peso inicial de tu formulario', first * 40], ['Revisiones', (checkins.length - first) * 40], ['Sesiones y actividades', uniq * 50], ['Actividad adicional', plus * 20], ['Pesas, series y marcas', liftPoints(sessions)], ['Hábitos', habits * 5], ['Meta de pasos', steps * 15], ['Comidas registradas', meals * 5], ['Dormir 7 h o más', sleep * 5]].filter(x => x[1]);
+  // El peso del formulario cuenta como revisión. Si le falta la marca `first`, se reconoce porque no tiene respuestas.
+  const blank = [...checkins].sort((a, b) => a.date < b.date ? -1 : 1).filter(c => c.first || (c.energy == null && c.adherence == null));
+  const start = blank.find(c => c.first !== false), first = start ? 1 : 0, edits = blank.length - first;
+  const by = (n, one, many, v) => `${n} ${n === 1 ? one : many} × ${v} puntos`, revs = checkins.length - blank.length;
+  const parts = [
+    ['Tu peso inicial', first * 40, `Lo escribiste al crear tu plan${start ? `, el ${toDate(start.date).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })}` : ''}. Cuenta como tu primera revisión.`],
+    ['Peso actualizado en tu perfil', edits * 40, by(edits, 'cambio', 'cambios', 40)], ['Revisiones', revs * 40, by(revs, 'revisión', 'revisiones', 40)], ['Sesiones y actividades', uniq * 50, by(uniq, 'día', 'días', 50)],
+    ['Actividad adicional', plus * 20, by(plus, 'día', 'días', 20)], ['Pesas, series y marcas', liftPoints(sessions), 'Por el peso que moviste, tus series y las marcas que superaste.'],
+    ['Hábitos', habits * 5, by(habits, 'hábito', 'hábitos', 5)], ['Meta de pasos', steps * 15, by(steps, 'día', 'días', 15)],
+    ['Comidas registradas', meals * 5, by(meals, 'comida', 'comidas', 5)], ['Dormir 7 h o más', sleep * 5, by(sleep, 'noche', 'noches', 5)]].filter(x => x[1]);
   const xp = parts.reduce((a, x) => a + x[1], 0);
   const gate = p.scale ? addDays(p.scale.end, -7) : null; let level = levelOf(xp, p.scale), hold = null;
   if (gate && level > 10 && today < gate) { level = 10; hold = gate; } // el último nivel se gana en la semana final
