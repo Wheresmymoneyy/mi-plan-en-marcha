@@ -404,11 +404,18 @@ function liftPoints(sessions) { // por día, para que partir una sesión en dos 
 const SHAPE = [200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100]; // cada nivel pide más que el anterior
 const weekPts = p => 235 + 61 * p.days.length; // puntos de una semana normal, sin exigir que todo salga perfecto
 const scaleKey = p => [p.weeks, p.days.length, p.goalAt || p.start].join('|');
-// Lo ganado se conserva: solo se reparte de nuevo lo que falta, en las semanas que quedan
+// Lo ganado se conserva: solo se reparte de nuevo lo que falta, en las semanas que quedan.
+// El villano a medias mantiene su costo, para que cambiar el plazo no lo venza ni le devuelva vida.
 function rescale(p, xp, today) {
   const won = Math.min(10, levelOf(xp, p.scale) - 1), t0 = p.goalAt || p.start, end = addDays(t0, (p.weeks || 12) * 7);
-  const left = Math.max(2, Math.min(p.weeks || 12, daysBetween(today, end) / 7)), old = p.scale?.costs || SHAPE, sum = SHAPE.slice(won).reduce((a, x) => a + x, 0);
-  return { key: scaleKey(p), end: addDays(today, Math.round(left * 7)) > end ? addDays(today, Math.round(left * 7)) : end, costs: SHAPE.map((x, i) => i < won ? old[i] : Math.max(20, Math.round(weekPts(p) * left * x / sum))) };
+  const left = Math.max(2, Math.min(p.weeks || 12, daysBetween(today, end) / 7)), old = p.scale?.costs || SHAPE, rest = i => SHAPE.slice(i).reduce((a, x) => a + x, 0);
+  let pts = weekPts(p) * left, from = won, cur = null;
+  const into = xp - need(won + 1, p.scale);
+  if (p.scale && won < 10 && into > 0) { // si el plazo se acorta muchísimo, lo que le falta se limita para que siga siendo alcanzable
+    cur = Math.min(old[won], Math.round(into + Math.max(20, 2 * pts * SHAPE[won] / rest(won))));
+    pts = Math.max(0, pts - (cur - into)); from = won + 1;
+  }
+  return { key: scaleKey(p), end: addDays(today, Math.round(left * 7)) > end ? addDays(today, Math.round(left * 7)) : end, costs: SHAPE.map((x, i) => i < won ? old[i] : i < from ? cur : Math.max(20, Math.round(pts * x / rest(from)))) };
 }
 const need = (l, sc) => { const c = sc?.costs || SHAPE; let t = 0; for (let i = 0; i < l - 1; i++) t += c[Math.min(i, 9)]; return t; };
 const levelOf = (xp, sc) => { let l = 1; while (xp >= need(l + 1, sc)) l++; return l; };
