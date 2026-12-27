@@ -400,6 +400,18 @@ function liftPoints(sessions) { // por día, para que partir una sesión en dos 
   list.forEach((s, i) => { const d = (day[s.date] ||= { m: 0, r: 0 }); d.m += moved(s.log).pts; d.r += records(s, list.slice(0, i)).length * 10; });
   return Object.values(day).reduce((a, d) => a + Math.min(40, d.m) + Math.min(20, d.r), 0);
 }
+// ---- Escala de niveles según el plazo ----
+const SHAPE = [200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100]; // cada nivel pide más que el anterior
+const weekPts = p => 235 + 61 * p.days.length; // puntos de una semana normal, sin exigir que todo salga perfecto
+const scaleKey = p => [p.weeks, p.days.length, p.goalAt || p.start].join('|');
+// Lo ganado se conserva: solo se reparte de nuevo lo que falta, en las semanas que quedan
+function rescale(p, xp, today) {
+  const won = Math.min(10, levelOf(xp, p.scale) - 1), t0 = p.goalAt || p.start, end = addDays(t0, (p.weeks || 12) * 7);
+  const left = Math.max(2, Math.min(p.weeks || 12, daysBetween(today, end) / 7)), old = p.scale?.costs || SHAPE, sum = SHAPE.slice(won).reduce((a, x) => a + x, 0);
+  return { key: scaleKey(p), end: addDays(today, Math.round(left * 7)) > end ? addDays(today, Math.round(left * 7)) : end, costs: SHAPE.map((x, i) => i < won ? old[i] : Math.max(20, Math.round(weekPts(p) * left * x / sum))) };
+}
+const need = (l, sc) => { const c = sc?.costs || SHAPE; let t = 0; for (let i = 0; i < l - 1; i++) t += c[Math.min(i, 9)]; return t; };
+const levelOf = (xp, sc) => { let l = 1; while (xp >= need(l + 1, sc)) l++; return l; };
 function rewards(p, sessions, checkins, days, today) {
   const dayList = Object.entries(days);
   const meals = dayList.reduce((a, [, d]) => a + Math.min(6, (d.meals || []).filter(Boolean).length + (d.extras || []).filter(x => x.rep == null).length), 0); // cuenta lo de la app y lo registrado aparte
@@ -411,8 +423,9 @@ function rewards(p, sessions, checkins, days, today) {
   const first = checkins.some(c => c.first) ? 1 : 0; // el peso del formulario cuenta como primera revisión
   const parts = [['Peso inicial de tu formulario', first * 40], ['Revisiones', (checkins.length - first) * 40], ['Sesiones y actividades', uniq * 50], ['Actividad adicional', plus * 20], ['Pesas, series y marcas', liftPoints(sessions)], ['Hábitos', habits * 5], ['Meta de pasos', steps * 15], ['Comidas registradas', meals * 5], ['Dormir 7 h o más', sleep * 5]].filter(x => x[1]);
   const xp = parts.reduce((a, x) => a + x[1], 0);
-  let level = 1; while (xp >= need(level + 1)) level++;
-  const need0 = need(level), need1 = need(level + 1);
+  const gate = p.scale ? addDays(p.scale.end, -7) : null; let level = levelOf(xp, p.scale), hold = null;
+  if (gate && level > 10 && today < gate) { level = 10; hold = gate; } // el último nivel se gana en la semana final
+  const need0 = need(level, p.scale), need1 = need(level + 1, p.scale);
   // Racha semanal: vale completar todas las sesiones menos una
   const perWeek = {};
   for (const d of new Set(sessions.map(s => s.date))) perWeek[monday(d)] = (perWeek[monday(d)] || 0) + 1;
@@ -434,9 +447,8 @@ function rewards(p, sessions, checkins, days, today) {
     ['Caminante', 'Cumple 14 días de pasos', steps, 14], ['Descanso serio', 'Duerme 7 h o más 14 noches', sleep, 14],
     ['Más fuerte', 'Mejora tu marca en 3 ejercicios', pr, 3], ['Mil series', 'Completa 1,000 series', sets, 1000],
   ].map(([name, how, v, goal]) => ({ name, how, v: Math.min(v, goal), goal, won: v >= goal }));
-  return { xp, parts, level, from: need0, to: need1, streak, best, badges, uniq, themes: THEMES.map(([id, name, lv]) => ({ id, name, lv, open: level >= lv })) };
+  return { xp, parts, hold, level, from: need0, to: need1, streak, best, badges, uniq, themes: THEMES.map(([id, name, lv]) => ({ id, name, lv, open: level >= lv })) };
 }
-const need = l => 100 * (l - 1) * l / 2 + 100 * (l - 1); // 0, 200, 500, 900...
 function bests(sessions) {
   const b = {};
   for (const s of [...sessions].sort((a, c) => a.at - c.at)) for (const [id, log] of Object.entries(s.log || {})) for (const x of log) {
