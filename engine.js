@@ -439,6 +439,24 @@ const levelOf = (xp, sc) => { let l = 1; while (xp >= need(l + 1, sc)) l++; retu
 // Meta de sueño: 7 h en la noche. La siesta completa lo que falte si la noche fue de 6 h o más
 const mins = h => Math.round((+h || 0) * 60);
 const slept = x => mins(x.sleep) >= 420 || (mins(x.sleep) >= 360 && mins(x.sleep) + mins(x.nap) >= 420);
+// Puntos que bajan: solo por lo registrado, desde que se activa, con tope por semana y sin perder el nivel ganado
+const LOSE = { each: 5, week: 20, sleep: 360, steps: .5 };
+const lowSteps = (p, d) => Math.round(stepsGoal(p, weekOf(p, d)) * LOSE.steps / 100) * 100;
+// Días que tocaba entrenar en cada fecha, aunque después cambien los días del plan
+const plannedOn = (p, d) => p.minutes !== 0 && ((p.daysLog || []).filter(x => x[0] <= d).pop()?.[1] || p.days).includes(dow(d));
+function losses(p, days, sessions, today) {
+  const f = flags(p), out = { total: 0, sleep: 0, steps: 0, miss: 0, at: {} }, wk = {}, spare = {};
+  if (!p.minus || f.noNumbers || f.stop) return out;
+  const did = new Set(sessions.map(s => s.date));
+  for (const d of did) if (d >= p.minus && !plannedOn(p, d)) spare[monday(d)] = (spare[monday(d)] || 0) + 1; // entrenar en un día libre cubre una falta de esa semana
+  for (let d = p.minus; d <= today; d = addDays(d, 1)) {
+    const x = days[d] || {}, m = monday(d); let miss = d < today && plannedOn(p, d) && !did.has(d);
+    if (miss && spare[m]) { spare[m]--; miss = false; }
+    const why = [x.sleep && mins(x.sleep) + mins(x.nap) < LOSE.sleep && 'sleep', d < today && x.steps > 0 && x.steps < lowSteps(p, d) && 'steps', miss && 'miss'].filter(Boolean); // pasos y entrenamiento se revisan al terminar el día
+    for (const k of why) { if ((wk[m] || 0) >= LOSE.week) continue; wk[m] = (wk[m] || 0) + LOSE.each; out.total += LOSE.each; out[k]++; (out.at[d] ||= []).push(k); }
+  }
+  return out;
+}
 function rewards(p, sessions, checkins, days, today) {
   const dayList = Object.entries(days);
   const meals = dayList.reduce((a, [, d]) => a + Math.min(6, (d.meals || []).filter(Boolean).length + (d.extras || []).filter(x => x.rep == null).length), 0); // cuenta lo de la app y lo registrado aparte
@@ -457,7 +475,9 @@ function rewards(p, sessions, checkins, days, today) {
     ['Actividad adicional', plus * 20, by(plus, 'día', 'días', 20)], ['Pesas, series y marcas', liftPoints(sessions), 'Por el peso que moviste, tus series y las marcas que superaste.'],
     ['Hábitos', habits * 5, by(habits, 'hábito', 'hábitos', 5)], ['Meta de pasos', steps * 15, by(steps, 'día', 'días', 15)],
     ['Comidas registradas', meals * 5, by(meals, 'comida', 'comidas', 5)], ['Dormir 7 h o más', sleep * 5, by(sleep, 'día', 'días', 5)]].filter(x => x[1]);
-  const xp = parts.reduce((a, x) => a + x[1], 0);
+  const raw = parts.reduce((a, x) => a + x[1], 0), lost = losses(p, days, sessions, today), due = Math.max(0, lost.total - (p.forgiven || 0));
+  const minus = Math.min(due, Math.max(0, raw - need(Math.max(p.top || 1, 1), p.scale))), xp = raw - minus; // no baja del nivel ya ganado
+  if (minus) parts.push(['Puntos que bajaron', -minus, [lost.miss && `${lost.miss} ${lost.miss === 1 ? 'día' : 'días'} sin entrenar`, lost.sleep && `${lost.sleep} ${lost.sleep === 1 ? 'noche' : 'noches'} de menos de 6 h`, lost.steps && `${lost.steps} ${lost.steps === 1 ? 'día' : 'días'} con muy pocos pasos`].filter(Boolean).join(', ') + '.']);
   const gate = p.scale ? addDays(p.scale.end, -7) : null; let level = levelOf(xp, p.scale), hold = null;
   if (gate && level > 10 && today < gate) { level = 10; hold = gate; } // el último nivel se gana en la semana final
   const need0 = need(level, p.scale), need1 = need(level + 1, p.scale);
@@ -482,7 +502,7 @@ function rewards(p, sessions, checkins, days, today) {
     ['Caminante', 'Cumple 14 días de pasos', steps, 14], ['Descanso serio', 'Duerme 7 h o más 14 días', sleep, 14],
     ['Más fuerte', 'Mejora tu marca en 3 ejercicios', pr, 3], ['Mil series', 'Completa 1,000 series', sets, 1000],
   ].map(([name, how, v, goal]) => ({ name, how, v: Math.min(v, goal), goal, won: v >= goal }));
-  return { xp, parts, hold, level, from: need0, to: need1, streak, best, badges, uniq, themes: THEMES.map(([id, name, lv]) => ({ id, name, lv, open: level >= lv })) };
+  return { xp, parts, minus, over: due - minus, lost, hold, level, from: need0, to: need1, streak, best, badges, uniq, themes: THEMES.map(([id, name, lv]) => ({ id, name, lv, open: level >= lv })) };
 }
 function bests(sessions) {
   const b = {};
