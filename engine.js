@@ -408,7 +408,9 @@ function moved(log) {
 // Marcas mejoradas en una sesión frente a todas las anteriores
 function records(s, before) {
   const best = l => Math.max(0, ...l.filter(x => x.ok && +x.kg > 0).map(x => x.kg * (1 + x.reps / 30)));
-  return Object.entries(s.log || {}).filter(([id, l]) => { const v = best(l), old = Math.max(0, ...before.map(b => best(b.log?.[id] || []))); return old && v > old * 1.001; }).map(([id]) => id);
+  const reps = l => Math.max(0, ...l.filter(x => x.ok && !(+x.kg > 0)).map(x => +x.reps || 0)), home = before.filter(b => b.home); // calistenia: repeticiones o segundos de la mejor serie
+  const up = (f, l, id, list) => { const old = Math.max(0, ...list.map(b => f(b.log?.[id] || []))); return old > 0 && f(l) > old * 1.001; };
+  return Object.entries(s.log || {}).filter(([id, l]) => up(best, l, id, before) || (s.home && up(reps, l, id, home))).map(([id]) => id);
 }
 function liftPoints(sessions) { // por día, para que partir una sesión en dos no dé más
   const day = {}, list = [...sessions].sort((a, b) => a.at - b.at);
