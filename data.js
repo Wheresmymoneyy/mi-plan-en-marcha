@@ -1,6 +1,6 @@
 // Datos: ejercicios, alimentos, comidas y fuentes.
 
-// Equipo: n = sin equipo, b = bandas, m = mancuernas, p = barra de dominadas, g = gimnasio
+// Equipo: h = solo en la versión sin equipo (cosas de casa), n = sin equipo, b = bandas, m = mancuernas, p = barra de dominadas, g = gimnasio
 // Evitar: k = rodilla, l = espalda baja, s = hombro
 // [id, nombre, patrón, equipo, evitar, indicación técnica, 's' si se mide en segundos]
 const EX = [
@@ -8,6 +8,8 @@ const EX = [
   ['squat', 'Sentadilla con barra', 'sq', 'g', 'kl', 'Toma aire y tensa el abdomen antes de bajar; rodillas en línea con los pies.'],
   ['legpress', 'Prensa de piernas', 'sq', 'g', 'k', 'Baja sin despegar la cadera del respaldo.'],
   ['airsquat', 'Sentadilla libre con pausa', 'sq', 'nb', 'k', 'Dos segundos abajo en cada repetición. Más lento es más difícil.'],
+  ['wallsit', 'Sentadilla isométrica en pared', 'sq', 'h', 'k', 'Espalda pegada a la pared y rodillas a unos 90 grados. Respira.', 's'],
+  ['bagsquat', 'Sentadilla con mochila', 'sq', 'h', 'k', 'Abraza la mochila cargada con libros; baja en 3 segundos y sube firme.'],
   ['bandsquat', 'Sentadilla con banda', 'sq', 'b', 'k', 'Pisa la banda y sujétala a la altura de los hombros.'],
   ['boxsquat', 'Sentadilla a silla', 'sq', 'nbmg', '', 'Baja despacio hasta tocar la silla y levántate sin impulso. Elige una altura sin dolor.'],
   ['rdl', 'Peso muerto rumano con mancuernas', 'hi', 'mg', 'l', 'Lleva la cadera atrás con la espalda neutra, hasta sentir los isquiotibiales.'],
@@ -15,10 +17,15 @@ const EX = [
   ['legcurl', 'Curl femoral en máquina', 'hi', 'g', '', 'Regresa lento, sin soltar el peso.'],
   ['bandrdl', 'Peso muerto con banda', 'hi', 'b', 'l', 'Pisa la banda y extiende la cadera, no la espalda.'],
   ['bridge', 'Puente de glúteo', 'hi', 'nbmg', '', 'Aprieta el glúteo arriba un segundo. Progresa a una pierna.'],
+  ['slrdl', 'Peso muerto a una pierna sin peso', 'hi', 'h', 'l', 'Lleva la cadera atrás y estira la otra pierna; espalda recta. Repeticiones por lado.'],
+  ['onebridge', 'Puente de glúteo a una pierna', 'hi', 'h', 'k', 'Una pierna estirada y el otro talón cerca del glúteo; sube con la cadera nivelada. Repeticiones por lado.'],
   ['slcurl', 'Curl femoral deslizando los talones', 'hi', 'n', 'k', 'Con calcetines en piso liso, cadera elevada; estira y recoge las piernas.'],
+  ['bagrdl', 'Peso muerto rumano con mochila', 'hi', 'h', 'l', 'Mochila cargada pegada a las piernas; lleva la cadera atrás con la espalda neutra.'],
   ['bench', 'Press de banca', 'hp', 'g', 's', 'Escápulas juntas; baja la barra al pecho con control. Usa seguros o pide apoyo.'],
   ['dbbench', 'Press de pecho con mancuernas', 'hp', 'mg', 's', 'Codos a unos 45 grados del cuerpo.'],
   ['pushup', 'Lagartijas', 'hp', 'nbmpg', 's', 'Cuerpo en línea. Si no llegas al rango, apoya las manos en una mesa firme.'],
+  ['widepush', 'Lagartijas abiertas', 'hp', 'h', 's', 'Manos más anchas que los hombros; baja con el cuerpo en línea.'],
+  ['declinepush', 'Lagartijas con pies elevados', 'hp', 'h', 's', 'Pies en una silla firme contra la pared. Si pierdes la línea del cuerpo, baja los pies al piso.'],
   ['chestpress', 'Press de pecho en máquina', 'hp', 'g', '', 'Ajusta el asiento para empujar a la altura media del pecho.'],
   ['wallpush', 'Lagartijas en pared', 'hp', 'nbm', '', 'Aléjate de la pared para hacerlo más difícil; solo en rango sin dolor.'],
   ['ohp', 'Press de hombro con mancuernas', 'vp', 'mg', 's', 'Sube sin arquear la espalda baja.'],
@@ -30,12 +37,16 @@ const EX = [
   ['barrow', 'Remo con barra', 'hr', 'g', 'l', 'Tronco inclinado y quieto; jala hacia el ombligo.'],
   ['bandrow', 'Remo con banda', 'hr', 'b', '', 'Ancla la banda a algo firme y junta las escápulas.'],
   ['bagrow', 'Remo con mochila cargada', 'hr', 'n', '', 'Mete libros en una mochila, apoya una mano y jala con la espalda.'],
-  ['pullup', 'Dominadas', 'vr', 'pg', 's', 'Si aún no salen, sube con un salto y baja en 4 segundos.'],
+  ['traise', 'Elevación en T boca abajo', 'hr', 'h', 's', 'Brazos abiertos a los lados y pulgares hacia el techo; despégalos juntando las escápulas y aguanta 2 segundos.'],
+  ['iraise', 'Elevación en I boca abajo', 'hr', 'h', '', 'Brazos estirados junto a la cadera; despega el pecho apenas y sube los brazos 2 segundos.'],
+  ['pullup', 'Dominadas', 'vr', 'pgh', 's', 'Si aún no salen, sube con un salto y baja en 4 segundos.'],
   ['pulldown', 'Jalón al pecho', 'vr', 'g', '', 'Lleva los codos hacia abajo, no la barra a la nuca.'],
   ['bandpull', 'Jalón con banda', 'vr', 'b', '', 'Ancla la banda arriba y baja los codos al cuerpo.'],
   ['dbpullover', 'Pullover con mancuerna', 'vr', 'm', 's', 'Brazos casi rectos; baja solo hasta donde el hombro esté cómodo.'],
   ['prone', 'Jalón en W boca abajo', 'vr', 'nm', '', 'Boca abajo, despega apenas el pecho y lleva los codos a las costillas.'],
+  ['yraise', 'Elevación en Y boca abajo', 'vr', 'h', 's', 'Brazos en Y por encima de la cabeza y pulgares hacia el techo; despégalos y aguanta 2 segundos.'],
   ['lunge', 'Zancada hacia atrás', 'lu', 'nbmg', 'k', 'Paso largo atrás; el peso queda en la pierna de enfrente. Repeticiones por lado.'],
+  ['splitsquat', 'Sentadilla dividida', 'lu', 'h', 'k', 'Un pie adelante y otro atrás, sin moverlos; baja recto. Repeticiones por lado.'],
   ['bulgarian', 'Sentadilla búlgara', 'lu', 'nmg', 'k', 'Pie trasero en una silla o banco. Repeticiones por lado.'],
   ['stepup', 'Subida a escalón', 'lu', 'nmg', 'k', 'Sube sin impulsarte con la pierna de abajo. Repeticiones por lado.'],
   ['slbridge', 'Puente a una pierna', 'lu', 'nbmg', '', 'Cadera nivelada. Repeticiones por lado.'],
@@ -46,10 +57,21 @@ const EX = [
   ['calf', 'Elevación de talones', 'ca', 'nbmg', '', 'Pausa arriba y baja por completo. A una pierna si es fácil.'],
   ['curl', 'Curl de bíceps', 'bi', 'bmg', '', 'Codos quietos; baja en 2 a 3 segundos.'],
   ['bagcurl', 'Curl con mochila', 'bi', 'n', '', 'Sujeta la mochila por las asas; ajusta el peso con libros.'],
+  ['selfcurl', 'Curl contra tu otra mano', 'bi', 'h', '', 'Sube el puño mientras la otra mano lo frena; tensa lo más fuerte que puedas en todo el recorrido. Repeticiones por lado.'],
   ['triext', 'Extensión de tríceps', 'tr', 'bmg', '', 'Codos cerca del cuerpo; extiende por completo.'],
   ['closepush', 'Lagartijas cerradas', 'tr', 'n', 's', 'Manos bajo el pecho y codos pegados.'],
   ['lateral', 'Elevación lateral', 'la', 'bmg', 's', 'Sube hasta la altura del hombro, sin impulso.'],
 ].map(([id, name, pat, eq, avoid, cue, sec]) => ({ id, name, pat, eq, avoid, cue, sec: sec === 's' }));
+
+// Calistenia: lo que pide algún objeto solo entra si la persona lo elige con Cambiar. HARDER: cómo hacerlo más difícil
+const GEAR = { pullup: 'una barra firme', bagsquat: 'una mochila con libros', bagrdl: 'una mochila con libros', bagrow: 'una mochila con libros', bagcurl: 'una mochila con libros', declinepush: 'una silla firme', bulgarian: 'una silla firme', boxsquat: 'una silla firme', stepup: 'un escalón', slcurl: 'calcetines y piso liso' };
+const HARDER = {
+  onebridge: 'haz una pausa de 3 segundos arriba', traise: 'aguanta 5 segundos arriba', iraise: 'aguanta 5 segundos arriba', yraise: 'aguanta 5 segundos arriba',
+  airsquat: 'baja en 4 segundos', wallsit: 'levanta un talón', bagsquat: 'mete más libros', boxsquat: 'usa una silla más baja', bridge: 'hazlo a una pierna', slrdl: 'baja en 4 segundos sin apoyar el otro pie', slcurl: 'regresa en 4 segundos o usa una pierna', bagrdl: 'mete más libros',
+  pushup: 'baja en 4 segundos con pausa abajo', widepush: 'baja en 4 segundos', declinepush: 'baja en 4 segundos con pausa abajo', wallpush: 'pasa a lagartijas con las rodillas en el piso', pike: 'acerca los pies a las manos', bagrow: 'mete más libros',
+  prone: 'haz una pausa de 3 segundos arriba', pullup: 'baja en 5 segundos', lunge: 'haz una pausa de 2 segundos abajo', splitsquat: 'baja en 4 segundos', bulgarian: 'baja en 4 segundos', stepup: 'baja en 4 segundos', slbridge: 'haz una pausa de 3 segundos arriba',
+  calf: 'hazlo a una pierna', selfcurl: 'resiste más con la otra mano', bagcurl: 'mete más libros', closepush: 'baja en 4 segundos', plank: 'levanta un pie', sideplank: 'levanta la pierna de arriba', deadbug: 've más lento y estira más', birddog: 'haz una pausa de 3 segundos',
+};
 
 const MUS = { // músculo principal 1, secundario 0.5
   sq: { 'Cuádriceps': 1, 'Glúteo': 1 }, hi: { 'Isquiotibiales': 1, 'Glúteo': 1 }, lu: { 'Cuádriceps': 1, 'Glúteo': 1 },
@@ -153,6 +175,12 @@ const MEALS = [
 const SOURCES = [
   ['Actividad semanal', 'OMS 2020: 150 a 300 minutos semanales de actividad moderada, o 75 a 150 de vigorosa, más fuerza dos o más días.', 'Bull y col., British Journal of Sports Medicine', 'https://bjsm.bmj.com/content/54/24/1451'],
   ['Fuerza', 'ACSM 2026: trabajar los grandes grupos musculares al menos dos veces por semana. No hace falta llegar al fallo ni usar un equipo concreto; para crecer, orienta a unas 10 series semanales por músculo.', 'American College of Sports Medicine', 'https://acsm.org/resistance-training-guidelines-update-2026/'],
+  ['Entrenar sin equipo', 'En 21 estudios, el músculo creció de forma parecida con cargas ligeras y pesadas cuando las series se llevan cerca del límite. La carga pesada sí ganó en fuerza máxima.', 'Schoenfeld y col. 2017, Journal of Strength and Conditioning Research', 'https://pubmed.ncbi.nlm.nih.gov/28834797/'],
+  ['Lagartijas', 'En 18 hombres durante 8 semanas, las lagartijas dieron ganancias parecidas a un press de banca con carga ligera equivalente. Es un estudio pequeño.', 'Kikuchi y Nakazato 2017', 'https://pubmed.ncbi.nlm.nih.gov/29541130/'],
+  ['Bíceps sin pesas', 'En 13 personas, flexionar el codo tensando al máximo y sin peso hizo crecer el músculo de forma parecida a usar 70% de la carga máxima. Con pesas se ganó más fuerza. Es un estudio pequeño.', 'Counts y col. 2016, Physiology & Behavior', 'https://pubmed.ncbi.nlm.nih.gov/27329807/'],
+  ['Espalda sin equipo', 'En 30 personas, elevar los brazos boca abajo fue de lo que más activó el trapecio medio e inferior. Mide activación, no crecimiento; para el dorsal, las dominadas son mejores.', 'Ekstrom y col. 2003', 'https://pubmed.ncbi.nlm.nih.gov/12774999/'],
+  ['Pierna sin equipo', 'El puente a una pierna activa bien el glúteo, y más si doblas la rodilla unos 135 grados. Mide activación, no crecimiento.', 'Estudio de electromiografía, PubMed Central', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5534144/'],
+  ['Poco tiempo', 'Alternar ejercicios (superseries) reduce cerca de la mitad el tiempo de entreno y mantiene el volumen. Por eso las sesiones de 30 min o menos van de dos en dos.', 'Iversen y col. 2021, Sports Medicine', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8449772/'],
   ['Descanso entre series', 'En 9 estudios, descansar más de 60 segundos dio una ventaja pequeña para crecer; pasar de 90 casi no cambió. La evidencia es limitada.', 'Singer y col. 2024, Frontiers in Sports and Active Living', 'https://pubmed.ncbi.nlm.nih.gov/39205815/'],
   ['Grasa localizada', 'En 13 estudios con 1,158 personas, entrenar una zona no redujo la grasa de esa zona. Baja en todo el cuerpo.', 'Ramírez-Campillo y col. 2021, Human Movement', 'https://doi.org/10.5114/HM.2022.110373'],
   ['Cambios en la cara', 'Con fotos modificadas, hizo falta un cambio cercano a 1.33 puntos de IMC para notarlo en la cara. Es un estudio de percepción, no una garantía.', 'Re y Rule 2016, Universidad de Toronto', 'https://www.artsci.utoronto.ca/node/2790'],

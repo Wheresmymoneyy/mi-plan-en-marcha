@@ -94,7 +94,7 @@ function split(goal, d) { // cuántos días de fuerza
     musculo: [0, 1, 2, 3, 4, 5, 5], fuerza: [0, 1, 2, 3, 4, 5, 5], recomp: [0, 1, 2, 3, 3, 4, 4],
     grasa: [0, 1, 2, 2, 3, 3, 4], resistencia: [0, 1, 2, 2, 2, 2, 2], salud: [0, 1, 2, 2, 2, 3, 3],
   };
-  return t[goal][d];
+  return t[goal][Math.min(d, 6)]; // con 7 días, la misma fuerza que con 6 y un día más de cardio
 }
 
 const FULL = [['Cuerpo completo A', 'sq hp hr hi co vp ca bi'], ['Cuerpo completo B', 'hi vp vr lu co hp tr la'], ['Cuerpo completo C', 'lu hr hp hi co vr bi ca']];
@@ -108,9 +108,15 @@ function templates(s) {
 }
 
 function options(p, pat) {
-  const eq = p.equip.includes('g') ? ['n', 'b', 'm', 'p', 'g'] : ['n', ...p.equip];
+  const eq = p.home ? ['n', 'h'] : p.equip.includes('g') ? ['n', 'b', 'm', 'p', 'g'] : ['n', ...p.equip];
   const av = p.avoid || [];
   let list = EX.filter(e => e.pat === pat && [...e.eq].some(x => eq.includes(x)) && ![...e.avoid].some(x => av.includes(x)));
+  if (p.home) { // calistenia: primero solo el cuerpo, luego versiones fáciles y al final lo que pide un objeto
+    const own = list.filter(e => !GEAR[e.id] && !['wallpush', 'widepush', 'slbridge', 'prone'].includes(e.id));
+    const soft = list.filter(e => ['wallpush', 'widepush'].includes(e.id) || (av.length && ['slbridge', 'prone'].includes(e.id))).sort((a, b) => (b.id === 'widepush') - (a.id === 'widepush'));
+    const more = list.filter(e => !own.includes(e) && !soft.includes(e) && e.id !== 'slbridge'), auto = own.length + soft.length;
+    return { list: [...own, ...soft, ...more], main: Math.max(1, own.length), auto: auto || (av.length ? more.length : 0) }; // auto: lo que entra solo; el resto, con Cambiar
+  }
   // Con más equipo, primero lo que permite cargar peso
   const loaded = list.filter(e => p.equip.includes('g') ? e.eq.includes('g') : p.equip.includes('m') ? e.eq.includes('m') : p.equip.includes('b') ? e.eq.includes('b') : true);
   // Las versiones fáciles solo entran cuando no queda otra opción
@@ -138,17 +144,19 @@ function strength(p, tpl, idx, block, light, min, intensity) {
   const n = clamp(Math.floor((min - warm - cool - finisher) * 60 / (sets * perSet + 30)), 2, 8);
   let rir = intensity === 'alta' ? 1 : intensity === 'suave' ? 4 : 2;
   if (p.exp === 'nuevo') rir = Math.max(2, rir);
+  if (p.home) rir = Math.min(3, rir); // sin carga externa conviene quedarse más cerca del límite
   if (light) rir = Math.max(3, rir);
   const used = [], items = [];
-  tpl[1].split(' ').forEach((pat, j) => {
+  // Sin equipo y con molestia de hombro hay pocas opciones: se completa con abdomen
+  (tpl[1] + (p.home && (p.avoid || []).includes('s') ? ' co co' : '')).split(' ').forEach((pat, j) => {
     if (items.length >= n) return;
-    const { list, main } = options(p, pat);
-    if (!list.length) return;
+    const { list, main, auto = list.length } = options(p, pat);
+    if (!auto) return;
     let e;
     const sw = p.swaps?.[`${idx}-${j}`];
     if (sw && list.some(x => x.id === sw) && !used.includes(sw)) e = list.find(x => x.id === sw);
     else {
-      for (let t = 0; t < list.length && !e; t++) {
+      for (let t = 0; t < auto && !e; t++) {
         const c = t < main ? list[(idx + block + t) % main] : list[t];
         if (!used.includes(c.id)) e = c;
       }
@@ -159,6 +167,7 @@ function strength(p, tpl, idx, block, light, min, intensity) {
     let r = heavy ? (p.exp === 'nuevo' ? [5, 8] : [3, 6]) : compound.includes(pat)
       ? ({ musculo: [6, 12], recomp: [8, 12], fuerza: [6, 10], grasa: [8, 12] }[p.goal] || [10, 15]) : [10, 15];
     if (!heavy && e.eq.includes('n')) r = [8, 15];
+    if (p.home) r = ['lu', 'co'].includes(pat) || ['slrdl', 'onebridge', 'selfcurl', 'traise', 'iraise', 'yraise'].includes(e.id) ? [8, 15] : compound.includes(pat) ? [8, 20] : [10, 20]; // por lado se queda en 15 para no alargar la sesión
     if (e.sec) r = [20, 45];
     items.push({ id: e.id, slot: `${idx}-${j}`, sets, lo: r[0], hi: r[1], sec: e.sec, rest: heavy ? Math.max(rest, superset ? 60 : 150) : rest, rir });
   });
@@ -171,12 +180,13 @@ function strength(p, tpl, idx, block, light, min, intensity) {
     if (wantCardio) finisher = clamp(finisher + Math.floor((min - used()) / 5) * 5, finisher, 30);
     real = Math.min(min, Math.ceil(used() / 5) * 5);
   }
-  return { type: 'S', name: tpl[0], min: real, spare: min - real, warm, cool, finisher, superset, light, intensity, items };
+  return { type: 'S', name: tpl[0] + (p.home ? ', calistenia' : ''), home: !!p.home, min: real, spare: min - real, warm, cool, finisher, superset, light, intensity, items };
 }
 
 const CARDIO = { caminar: 'Caminata', correr: 'Carrera', bici: 'Bicicleta', nadar: 'Natación', casa: 'Circuito en casa' };
 function cardio(p, idx, wk, light, min, intensity) {
   let mode = (p.cardio?.length ? p.cardio : ['caminar'])[idx % (p.cardio?.length || 1)];
+  if (p.home) mode = 'casa';
   if ((p.avoid || []).includes('k') && ['correr', 'casa'].includes(mode)) mode = 'caminar';
   if ((p.avoid || []).includes('s') && mode === 'nadar') mode = 'caminar';
   const fl = flags(p);
@@ -198,9 +208,9 @@ function cardio(p, idx, wk, light, min, intensity) {
     label = 'Cambios de ritmo';
     text = `${r} rondas de 1 min vivo y 4 min cómodos${rest > 0 ? `, más ${rest} min cómodos al final` : ''}.`;
   } else { label = 'Ritmo cómodo'; text = `${main} min continuos a un ritmo en el que puedas conversar.`; }
-  if (mode === 'casa') text += ' Alterna sentadillas, escaladores, desplazamientos laterales y marcha.';
+  if (mode === 'casa') text += ' Cambia de ejercicio cada minuto: sentadillas, escaladores, desplazamientos laterales, puente de glúteo y marcha con rodillas altas.';
   if (walk) text += ` Después camina ${walk} min a paso tranquilo.`;
-  return { type: 'C', name: `${CARDIO[mode]}: ${label.toLowerCase()}`, mode, min, spare: asked - min, warm, cool, text, hard, light, intensity, items: [] };
+  return { type: 'C', name: `${CARDIO[mode]}: ${label.toLowerCase()}`, home: !!p.home, mode, min, spare: asked - min, warm, cool, text, hard, light, intensity, items: [] };
 }
 
 // Plan de la semana que contiene la fecha
@@ -220,7 +230,10 @@ function weekPlan(p, date) {
     days: out.map(o => ({ ...o, session: build(p, o, wk, block, light, p.minutes, intensity) })),
   };
 }
+// El mismo día sin equipo: mismos músculos, tiempo e intensidad, solo con peso corporal
+const homeP = p => ({ ...p, home: true, equip: [], swaps: p.swapsHome || {} });
 function build(p, o, wk, block, light, min, intensity) {
+  if (p.homeOn?.[o.date]) p = homeP(p);
   return o.kind === 'S' ? strength(p, o.tpl, o.idx, block, light, min, intensity) : cardio(p, o.idx, wk, light, min, intensity);
 }
 
@@ -373,13 +386,15 @@ function advise(p, checkins, today) {
   return { add, rate: r, why: add < 0 ? 'Tu gasto real parece menor que el estimado.' : 'Tu gasto real parece mayor que el estimado.' };
 }
 
-function nextLoad(it, sessions) { // progresión doble: primero repeticiones, luego peso
-  const last = [...sessions].sort((a, b) => a.at - b.at).reverse().find(s => s.log?.[it.id]?.some(x => x.ok));
+function nextLoad(it, sessions, home) { // progresión doble: primero repeticiones, luego peso. Con y sin equipo llevan marcas separadas
+  const last = sessions.filter(s => !!s.home === !!home).sort((a, b) => a.at - b.at).reverse().find(s => s.log?.[it.id]?.some(x => x.ok));
+  if (!last && home && !/^bag|^bottle/.test(it.id)) return { last: null, tip: `Sin peso. Si ${it.hi} ${it.sec ? 'segundos' : 'repeticiones'} te salen fácil, ${HARDER[it.id] || 'baja más lento'}.` };
   if (!last) return { last: null, tip: `Empieza con un peso que te permita ${it.lo} ${it.sec ? 'segundos' : 'repeticiones'} y sentir que podrías hacer ${it.rir} más.` };
   const sets = last.log[it.id].filter(x => x.ok), kg = Math.max(...sets.map(x => +x.kg || 0)), min = Math.min(...sets.map(x => +x.reps || 0));
+  if (min >= it.hi && home) return { last, sets, kg, reps: it.lo, tip: `Completaste el rango: ${HARDER[it.id] || 'baja más lento'} y vuelve a ${it.lo} ${it.sec ? 'segundos' : 'repeticiones'}.` };
   if (min >= it.hi && kg) { const up = Math.max(1, Math.round(kg * .05 * 2) / 2); return { last, sets, kg: kg + up, reps: it.lo, tip: `Completaste el rango: sube a ${kg + up} kg y vuelve a ${it.lo} repeticiones.` }; }
   if (min >= it.hi) return { last, sets, kg: 0, reps: it.lo, tip: 'Completaste el rango: añade peso, baja más lento o cambia a una variante más difícil.' };
-  return { last, sets, kg, reps: Math.min(it.hi, min + 1), tip: `Mismo peso, busca ${Math.min(it.hi, min + 1)} ${it.sec ? 'segundos' : 'repeticiones'} por serie.` };
+  return { last, sets, kg, reps: Math.min(it.hi, min + 1), tip: `${kg || !home ? 'Mismo peso, busca' : 'Busca'} ${Math.min(it.hi, min + 1)} ${it.sec ? 'segundos' : 'repeticiones'} por serie.` };
 }
 
 // ---- Recompensas: premian hábitos, nunca kilos ----

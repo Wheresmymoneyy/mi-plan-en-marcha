@@ -90,10 +90,24 @@ const ART = (() => {
     birddog: side({ h: [130, 80], s: [104, 92], p: [62, 100], n: [[132, 96], [156, 88]], f: [[108, 118], [110, 142]], nk: [[26, 98], [-8, 92], [-12, 78]], fk: [[64, 138], [32, 143], [22, 147]] }),
     bagcurl: frontal({ el: [[35, 78], [85, 78]], ha: [[50, 62], [70, 62]], front: bag(60, 72) }),
     kickback: side({ ...HG, n: [[66, 56], [40, 50]], f: [[104, 90], [100, 112]], front: db(38, 50) }),
+    bagsquat: side({ ...SQ, n: [[82, 84], [98, 72]], f: [[86, 82], [102, 70]], front: bag(103, 62) }),
+    bagrdl: side({ ...HG, front: bag(100, 124) }),
+    declinepush: side({ h: [146, 92], s: [124, 100], p: [74, 92], n: [[116, 122], [124, 144]], f: [[128, 122], [134, 144]], nk: [[44, 90], [16, 90], [10, 101]], fk: [[46, 92], [20, 93], [14, 103]], back: [['bar', box(-6, 106, 40, 7)], ['bar', box(-2, 113, 5, 37)], ['bar', box(26, 113, 5, 37)]] }),
+    lungebw: side({ h: [77, 18], s: [70, 46], p: [68, 88], n: [[54, 66], [70, 80]], f: [[84, 66], [78, 82]], nk: [[104, 100], [100, 140], [117, 146]], fk: [[58, 128], [28, 134], [22, 146]] }),
+    bulgarianbw: side({ h: [77, 18], s: [70, 46], p: [68, 88], n: [[54, 66], [70, 80]], f: [[84, 66], [78, 82]], nk: [[104, 100], [100, 140], [117, 146]], fk: [[56, 124], [24, 110], [12, 106]], back: [['bar', box(0, 114, 38, 7)], ['bar', box(5, 121, 5, 29)], ['bar', box(28, 121, 5, 29)]] }),
+    mtclimb: side({ h: [146, 78], s: [124, 90], p: [74, 98], n: [[122, 117], [124, 143]], f: [[132, 117], [134, 143]], nk: [[104, 116], [78, 136], [88, 147]], fk: [[46, 118], [18, 136], [14, 147]] }),
+    wallsit: side({ h: [46, 30], s: [44, 58], p: [44, 102], n: [[50, 82], [70, 95]], f: [[56, 80], [76, 95]], nk: [[82, 104], [82, 140], [97, 146]], fk: [[88, 102], [90, 140], [105, 146]], back: [['bar', box(20, 0, 9, 150)]] }),
+    slrdl: side({ h: [114, 50], s: [94, 62], p: [54, 72], n: [[98, 88], [100, 112]], f: [[103, 88], [107, 111]], nk: [[62, 108], [56, 142], [73, 147]], fk: [[20, 74], [-12, 72], [-17, 84]] }),
+    widepush: side({ h: [146, 100], s: [124, 110], p: [72, 118], n: [[102, 120], [106, 144]], f: [[148, 122], [146, 144]], nk: [[42, 128], [14, 138], [12, 147]], fk: [[46, 130], [20, 140], [18, 148]] }),
+    splitsquat: side({ h: [78, 28], s: [70, 56], p: [66, 98], n: [[72, 80], [92, 70]], f: [[78, 78], [97, 68]], nk: [[103, 104], [100, 140], [117, 146]], fk: [[52, 134], [20, 135], [15, 147]] }),
+    selfcurl: frontal({ el: [[34, 78], [88, 76]], ha: [[60, 66], [62, 55]] }),
+    yraise: side({ h: [140, 120], s: [116, 130], p: [74, 138], n: [[138, 114], [160, 98]], f: [[134, 110], [152, 90]], nk: [[38, 140], [8, 143], [-4, 147]], fk: [[42, 141], [14, 144], [2, 148]] }),
+    traise: side({ h: [140, 120], s: [116, 130], p: [74, 138], n: [[113, 109], [108, 86]], f: [[122, 111], [126, 90]], nk: [[38, 140], [8, 143], [-4, 147]], fk: [[42, 141], [14, 144], [2, 148]] }),
+    iraise: side({ h: [140, 120], s: [116, 130], p: [74, 138], n: [[92, 114], [68, 106]], f: [[98, 112], [76, 100]], nk: [[38, 140], [8, 143], [-4, 147]], fk: [[42, 141], [14, 144], [2, 148]] }),
     lateral: frontal({ el: [[18, 52], [102, 52]], ha: [[-7, 50], [127, 50]], front: [...db(-8, 50), ...db(128, 50)] }),
   };
   // Ejercicio: postura. Los que no están aquí usan la de su tipo de movimiento
-  const MOVE = { goblet: 'goblet', legpress: 'legpress', airsquat: 'airsquat', bandsquat: 'bandsquat', boxsquat: 'boxsquat', rdl: 'rdl', legcurl: 'legcurl', bandrdl: 'bandrdl', bridge: 'bridge', slcurl: 'slcurl', bench: 'bench', dbbench: 'dbbench', chestpress: 'chestpress', wallpush: 'wallpush', ohp: 'dbpress', pike: 'pike', bandpress: 'bandpress', cablerow: 'cablerow', barrow: 'barrow', bandrow: 'bandrow', bagrow: 'bagrow', pulldown: 'pulldown', bandpull: 'bandpull', dbpullover: 'pullover', prone: 'prone', bulgarian: 'bulgarian', stepup: 'stepup', slbridge: 'slbridge', deadbug: 'deadbug', sideplank: 'sideplank', birddog: 'birddog', bagcurl: 'bagcurl', triext: 'kickback', closepush: 'closepush', lateral: 'lateral' };
+  const MOVE = { yraise: 'yraise', traise: 'traise', iraise: 'iraise', onebridge: 'slbridge', wallsit: 'wallsit', slrdl: 'slrdl', widepush: 'widepush', splitsquat: 'splitsquat', selfcurl: 'selfcurl', bagsquat: 'bagsquat', bagrdl: 'bagrdl', declinepush: 'declinepush', goblet: 'goblet', legpress: 'legpress', airsquat: 'airsquat', bandsquat: 'bandsquat', boxsquat: 'boxsquat', rdl: 'rdl', legcurl: 'legcurl', bandrdl: 'bandrdl', bridge: 'bridge', slcurl: 'slcurl', bench: 'bench', dbbench: 'dbbench', chestpress: 'chestpress', wallpush: 'wallpush', ohp: 'dbpress', pike: 'pike', bandpress: 'bandpress', cablerow: 'cablerow', barrow: 'barrow', bandrow: 'bandrow', bagrow: 'bagrow', pulldown: 'pulldown', bandpull: 'bandpull', dbpullover: 'pullover', prone: 'prone', bulgarian: 'bulgarian', stepup: 'stepup', slbridge: 'slbridge', deadbug: 'deadbug', sideplank: 'sideplank', birddog: 'birddog', bagcurl: 'bagcurl', triext: 'kickback', closepush: 'closepush', lateral: 'lateral' };
   const BY = { sq: 'squat', hi: 'hinge', lu: 'lunge', hp: 'push', tr: 'push', vp: 'lift', la: 'curl', hr: 'row', vr: 'pull', bi: 'curl', co: 'plank', ca: 'calf' };
   const plate = [['cup', cir(60, 40, 44)], ['rim', cir(60, 40, 33)]];
   const FOOD = {
@@ -123,7 +137,7 @@ const ART = (() => {
   // Escena ancha para los encabezados
   function scene(id) {
     if (FOOD[id]) return svg(400, 180, `<circle cx="290" cy="98" r="86" fill="var(--sun)"/>${at(150, 52, 1.2, flat(FOOD[id], 'var(--t1)'))}${at(186, 48, 1.25, flat(FOOD[id], 'var(--t2)'))}${at(218, 42, 1.32, lit(FOOD[id]))}`, 'scene');
-    const p = POSE[id], up = id === 'cheer' ? 46 : ['lift', 'pull'].includes(id) ? 18 : 0, s = up > 40 ? .84 : up ? .96 : 1.1, x = ['push', 'plank'].includes(id) ? 200 : 222, y = 180 - 152 * s;
+    const p = POSE[id], up = id === 'cheer' ? 46 : ['lift', 'pull'].includes(id) ? 18 : 0, s = up > 40 ? .84 : up ? .96 : 1.1, x = ['push', 'plank', 'declinepush', 'mtclimb', 'widepush', 'yraise', 'traise', 'iraise'].includes(id) ? 200 : 222, y = 180 - 152 * s;
     const bars = id === 'climb' ? `<g fill="var(--deep)"><path d="M205 180v-4h72v4ZM281 180v-32h64v32ZM349 180v-74h51v74Z"/></g>` : '';
     const yy = id === 'climb' ? y - 4 : y;
     return svg(400, 180, `<circle cx="296" cy="92" r="82" fill="var(--sun)"/>${bars}${at(x - 56, yy, s, flat(p, 'var(--t1)'))}${at(x - 28, yy, s, flat(p, 'var(--t2)'))}${at(x, yy, s, lit(p))}`, 'scene');
@@ -131,11 +145,11 @@ const ART = (() => {
   // Cuadro pequeño para tarjetas y ejercicios
   function tile(id) {
     if (FOOD[id]) return svg(130, 100, `<circle cx="70" cy="56" r="44" fill="var(--sun)"/>${at(2, 17, .9, flat(FOOD[id], 'var(--t2)'))}${at(16, 13, .92, lit(FOOD[id]))}`, 'tile');
-    const p = POSE[id], w = ['push', 'plank', 'closepush', 'sideplank', 'prone'].includes(id), s = id === 'cheer' ? .5 : w ? .66 : .6, x = w ? 18 : 34, y = 98 - 150 * s;
+    const p = POSE[id], w = ['push', 'plank', 'closepush', 'sideplank', 'prone', 'declinepush', 'mtclimb', 'widepush', 'yraise', 'traise', 'iraise'].includes(id), s = id === 'cheer' ? .5 : w ? .66 : .6, x = w ? 18 : 34, y = 98 - 150 * s;
     return svg(130, 100, `<circle cx="72" cy="52" r="44" fill="var(--sun)"/>${at(x - 17, y, s, flat(p, 'var(--t2)'))}${at(x, y, s, lit(p))}`, 'tile');
   }
-  const session = s => s.type === 'C' ? (s.mode === 'caminar' ? 'walk' : 'run') : /Pierna/.test(s.name) ? 'squat' : /Empuje/.test(s.name) ? 'push' : /Jalón/.test(s.name) ? 'pull' : /completo B/.test(s.name) ? 'hinge' : /completo C/.test(s.name) ? 'lunge' : 'lift';
+  const session = s => s.type === 'C' ? (s.mode === 'caminar' ? 'walk' : s.mode === 'casa' ? 'mtclimb' : 'run') : s.home ? (/Pierna/.test(s.name) ? 'airsquat' : /Jalón/.test(s.name) ? 'traise' : /completo B/.test(s.name) ? 'slrdl' : /completo C/.test(s.name) ? 'lungebw' : 'push') : /Pierna/.test(s.name) ? 'squat' : /Empuje/.test(s.name) ? 'push' : /Jalón/.test(s.name) ? 'pull' : /completo B/.test(s.name) ? 'hinge' : /completo C/.test(s.name) ? 'lunge' : 'lift';
   // El dibujo sigue al platillo
   const dish = m => /tacos|tostadas|quesadilla/i.test(m.name) ? 'n' : /licuado|vaso/i.test(m.name) ? 'v' : /^pan |mollete|sándwich|^torta /i.test(m.name) ? 'b' : /huevo|omelette/i.test(m.name) && !/lenteja/i.test(m.name) ? 'd' : m.slot === 's' && /^(manzana|plátano|fresas|papaya|mango|naranja)/i.test(m.name) ? 's' : 'c';
-  return { set who(v) { who = v === 'm' ? 'm' : 'h'; }, scene, tile, session, dish, all: [...Object.keys(POSE), ...Object.keys(FOOD)], pat: p => BY[p], ex: e => MOVE[e.id] || BY[e.pat] };
+  return { set who(v) { who = v === 'm' ? 'm' : 'h'; }, scene, tile, session, dish, all: [...Object.keys(POSE), ...Object.keys(FOOD)], pat: p => BY[p], ex: (e, home) => home && { lunge: 'lungebw', bulgarian: 'bulgarianbw' }[e.id] || MOVE[e.id] || BY[e.pat] };
 })();
