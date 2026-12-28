@@ -10,6 +10,10 @@ const DISHES = [
   ['Arroz rojo', 'taza', 230, 4], ['Caldo de pollo con verduras', 'plato', 220, 20], ['Sopa de fideo', 'plato', 180, 5], ['Sándwich de jamón y queso', 'pieza', 330, 18], ['Hot cakes', '2 piezas', 350, 9], ['Taco de guisado', 'pieza', 190, 9], ['Quesabirria', 'pieza', 300, 17],
   ['Palomitas', 'bolsa de microondas', 430, 6, 's'], ['Barra de granola', 'pieza', 120, 2, 's'], ['Gelatina', 'taza', 150, 3, 's'], ['Arroz con leche', 'taza', 300, 7, 's'], ['Atole', 'taza', 200, 5, 's'], ['Chocolate caliente', 'taza', 190, 8, 's'], ['Agua de sabor', 'vaso', 100, 0, 's'], ['Café negro', 'taza', 2, 0, 's'], ['Bebida deportiva', 'botella de 600 ml', 150, 0, 's'],
 ];
+// Carbohidratos, grasa y fibra de cada platillo, en el mismo orden que DISHES. Estimados que cuadran con sus calorías
+const DMAC = [[15, 7, 2], [14, 7, 2], [17, 7, 2], [22, 13, 2], [55, 21, 4], [85, 35, 6], [36, 17, 3], [45, 17, 7], [45, 30, 6], [50, 32, 7], [68, 24, 8], [15, 6, 2], [36, 10, 2.5], [40, 26, 2], [48, 17, 4], [24, 18, 1], [60, 7, 3], [18, 28, 4], [40, 12, 2],
+  [42, 12, 1], [21, 6.5, .7], [24, 15, 2], [16, 7, .5], [24, 12, 1.5], [36, 0, 0], [13, 0, 0], [25, .3, .5], [9, 4.5, 0], [3, 1.5, 0],
+  [29, 10, 5], [25, 11, 4], [30, 15, 4], [36, 22, 4], [26, 28, 5], [15, 18, 1], [14, 15, 1], [14, 24, 3], [40, 6, 1.5], [17, 8, 4], [26, 6, 2], [31, 15, 3], [50, 12, 2], [17, 9.5, 2.5], [18, 18, 2], [45, 25, 8], [19, 4, 1], [34, 0, 0], [50, 8, .5], [36, 4, 1], [26, 6.5, 2], [25, 0, 0], [0, 0, 0], [37, 0, 0]];
 const SIZES = { chico: ['Ligera', 300, 15], medio: ['Normal', 550, 25], grande: ['Abundante', 850, 35] };
 const ACTS = ['Fútbol', 'Básquetbol', 'Voleibol', 'Pádel', 'Tenis', 'Natación', 'Ciclismo', 'Spinning', 'Correr', 'Caminar', 'Senderismo', 'Baile', 'Yoga', 'Pilates', 'Box', 'Artes marciales', 'CrossFit', 'Escalada', 'Patinaje', 'Cuerda', 'Pesas', 'Escaladora', 'Elíptica', 'Remo'];
 // Alimentos solo para registrar (no entran en el menú ni en las recetas). Por 100 g: [nombre, kcal, proteína, carbohidratos, grasa, fibra, grupo, unidades, alergia o tipo, otras palabras]
@@ -56,11 +60,35 @@ function findFood(q, mine = []) {
 }
 const foodSum = items => items.reduce((a, x) => {
   const { v, q } = x, g = q * base(v) / 100, f = F[v] || MORE[v], d = v[0] === '#' && DISHES[+v.slice(1)];
-  if (v[0] === '*') { a.k += (+x.k || 0) * q; a.p += (+x.p || 0) * q; }
-  else if (d) { a.k += d[2] * q; a.p += d[3] * q; }
+  if (v[0] === '*') { for (const m of ['k', 'p', 'c', 'f', 'fb']) a[m] += (+x[m] || 0) * q; }
+  else if (d) { const m = DMAC[+v.slice(1)]; a.k += d[2] * q; a.p += d[3] * q; a.c += m[0] * q; a.f += m[1] * q; a.fb += m[2] * q; }
   else if (f) { a.k += f.k * g; a.p += f.p * g; for (const m of ['c', 'f', 'fb']) a[m] += f[m] * g; }
   return a;
 }, { k: 0, p: 0, c: 0, f: 0, fb: 0 });
+
+const has3 = x => ['c', 'f', 'fb'].every(m => x[m] != null && x[m] !== '');
+// Lo que trae una comida guardada; part: falta algún dato
+const macOf = x => {
+  if (x.mode === 'ing' && x.items?.length) { const z = foodSum(x.items); return { k: x.k ?? z.k, p: x.p ?? z.p, c: z.c, f: z.f, fb: z.fb, part: x.items.some(i => i.v[0] === '*' && !has3(i)) }; }
+  return { k: x.k, p: x.p, c: x.c ?? null, f: x.f ?? null, fb: x.fb ?? null, part: !has3(x) };
+};
+// Ideas para completar el día: [alimento, singular, plural, máximo]. Sin plural se dice con su medida ("1 taza de arroz")
+const IDEAS = {
+  p: [['yogur', 'yogur griego', '', 1], ['atun', 'atún', '', 1], ['pollo', 'pollo', '', 1], ['huevo', 'huevo', 'huevos', 3], ['requeson', 'requesón', '', 4], ['tofu', 'tofu', '', 1], ['bsoya', 'bebida de soya', '', 1], ['lenteja', 'lentejas', '', 1]],
+  c: [['papa', 'papa', 'papas'], ['arroz', 'arroz', '', 1], ['platano', 'plátano', 'plátanos'], ['camote', 'camote', 'camotes'], ['tortilla', 'tortilla', 'tortillas', 4], ['elote', 'elote', '', 1], ['avena', 'avena', '', 5], ['pasta', 'pasta', '', 1]],
+  f: [['aguacate', 'aguacate', '', 1], ['almendra', 'almendras', '', 1], ['nuez', 'nueces', '', 1], ['cacahuate', 'crema de cacahuate'], ['pepita', 'pepitas']],
+  fb: [['frijol', 'frijoles', '', 1], ['pera', 'pera', 'peras'], ['guayaba', 'guayaba', 'guayabas', 3], ['lenteja', 'lentejas', '', 1], ['manzana', 'manzana', 'manzanas'], ['frambuesa', 'frambuesas', '', 1], ['chia', 'chía']],
+};
+const FEM = ['papa', 'tortilla', 'pera', 'guayaba', 'manzana'];
+// Dos opciones que ayudan a cubrir g gramos de un nutriente sin pasarse de las calorías que quedan
+function ideas(key, g, room, ok, turn = 0) {
+  const l = IDEAS[key].map(([v, a, b, max = 2]) => {
+    const f = F[v] || MORE[v], u = units(v)[0], per = f[key] * u[2] / 100, n = clamp(Math.round(g / per), 1, max), k = f.k * u[2] * n / 100;
+    const text = v === 'aguacate' ? 'medio aguacate' : b ? `${n === 1 ? (FEM.includes(v) ? 'una' : 'un') : n} ${n === 1 ? a : b}` : `${n === 1 ? (/a$/.test(u[0]) || u[0] === 'porción' || u[0] === 'mitad' ? 'una' : 'un') : n} ${n === 1 ? u[0] : u[1]} de ${a}`;
+    return { v, n, k, add: per * n, text };
+  }).filter(x => ok(x.v) && !(key === 'p' && x.v === 'lenteja' && ok('huevo')) && x.k <= room && x.add >= Math.min(g * .25, 8));
+  return l.length ? [l[turn % l.length], ...(l.length > 1 ? [l[(turn + 1) % l.length]] : [])] : [];
+}
 
 const Photos = (() => {
   const mem = new Map(); let dbp;

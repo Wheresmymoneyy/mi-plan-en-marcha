@@ -150,6 +150,7 @@ const ART = (() => {
   }
   const session = s => s.type === 'C' ? (s.mode === 'caminar' ? 'walk' : s.mode === 'casa' ? 'mtclimb' : 'run') : s.home ? (/Pierna/.test(s.name) ? 'airsquat' : /Jalón/.test(s.name) ? 'traise' : /completo B/.test(s.name) ? 'slrdl' : /completo C/.test(s.name) ? 'lungebw' : 'push') : /Pierna/.test(s.name) ? 'squat' : /Empuje/.test(s.name) ? 'push' : /Jalón/.test(s.name) ? 'pull' : /completo B/.test(s.name) ? 'hinge' : /completo C/.test(s.name) ? 'lunge' : 'lift';
   // El dibujo sigue al platillo
-  const dish = m => /tacos|tostadas|quesadilla/i.test(m.name) ? 'n' : /licuado|vaso/i.test(m.name) ? 'v' : /^pan |mollete|sándwich|^torta /i.test(m.name) ? 'b' : /huevo|omelette/i.test(m.name) && !/lenteja/i.test(m.name) ? 'd' : m.slot === 's' && /^(manzana|plátano|fresas|papaya|mango|naranja)/i.test(m.name) ? 's' : 'c';
-  return { set who(v) { who = v === 'm' ? 'm' : 'h'; }, scene, tile, session, dish, all: [...Object.keys(POSE), ...Object.keys(FOOD)], pat: p => BY[p], ex: (e, home) => home && { lunge: 'lungebw', bulgarian: 'bulgarianbw' }[e.id] || MOVE[e.id] || BY[e.pat] };
+  const FD = COMIDA({ cap, cir, box }); Object.assign(FOOD, FD.food); Object.assign(C, FD.colors);
+  const dish = (m, used) => FD.dish(m, FOOD, used);
+  return { set who(v) { who = v === 'm' ? 'm' : 'h'; }, scene, tile, session, dish, dishes: FD.ids, all: [...Object.keys(POSE), ...Object.keys(FOOD)], pat: p => BY[p], ex: (e, home) => home && { lunge: 'lungebw', bulgarian: 'bulgarianbw' }[e.id] || MOVE[e.id] || BY[e.pat] };
 })();
