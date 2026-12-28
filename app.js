@@ -128,6 +128,7 @@
 
   // ---- Banners ----
   const go2 = (tab, art, t, sub, frac) => `<button class="ban b-${tab}" data-a="${tab === 'check' ? 'check' : 'tab'}" data-v="${tab}"><span><b>${t}</b><small>${sub}</small></span>${ART.tile(art)}${frac == null ? '' : `<i class="fill"><i style="width:${clamp(frac, 0, 1) * 100}%"></i></i>`}</button>`;
+  const moreBad = a => { const p = P(); return (p.allergy || []).includes(a) || (p.diet !== 'omni' && a === 'carne') || (p.diet === 'vegano' && ['huevo', 'lacteos'].includes(a)); };
   const top = t => `<div class="top"><b>${t}</b><button class="ava" data-a="tab" data-v="perfil"><img src="perfil.png" alt="" width="32" height="32">Perfil</button></div>`;
 
   function due() {
@@ -279,10 +280,28 @@
     if (E.mode === 'num') return E.k === '' ? null : { k: +E.k, p: +E.p || 0 };
     return E.items.length ? foodSum(E.items) : null;
   }
+  // ---- Buscador de alimentos ----
+  function foundView() {
+    const E = ui.eat, q = (E.find || '').trim(), mine = S.profile.myFoods || [], l = q ? findFood(q, mine) : E.cat === 'm' ? mine.map(m => ({ m })) : E.cat ? ALLV().filter(v => catOf(v) === E.cat).map(v => ({ v })) : [];
+    const row = ({ v, m }) => { const x = m ? { v: '*', ...m, q: 1 } : { v, q: units(v)[0][2] / base(v) }, u = units(x.v)[0][0]; return `<button class="fr" data-a="addfood" ${m ? `data-m="${mine.indexOf(m)}"` : `data-v="${v}"`}><span><b>${esc(foodName(x))}</b><small>1 ${u}, ${fmt(foodSum([x]).k)} kcal</small></span><i aria-hidden="true">+</i></button>`; };
+    const cats = `<div class="chips cats">${[...(mine.length ? [['m', 'Los tuyos']] : []), ...CATS].map(([k, n]) => `<button data-a="cat" data-v="${k}" aria-pressed="${E.cat === k && !q}">${n}</button>`).join('')}</div>`;
+    const own = `<button class="fr" data-a="ownfood"><span><b>${q ? `Agregar “${esc(q)}” yo mismo` : 'No está en la lista'}</b><small>Escribe sus calorías; se queda guardado para la próxima.</small></span><i aria-hidden="true">+</i></button>`;
+    return `${q ? '' : cats}${q || E.cat ? `<div class="found">${l.slice(0, q ? 12 : 99).map(row).join('') || `<p class="mut sm" style="padding:10px 0">${/licuad|smoothie|batido/.test(plain(q)) ? 'Cada licuado es distinto: busca y agrega lo que le pusiste, por ejemplo huevo, fruta y leche.' : `No encontré “${esc(q)}”.`}</p>`}${own}</div>` : ''}`;
+  }
+  function itemView(x, j) {
+    const U = units(x.v), k = unitOf(x), n = count(x), one = x.v[0] === '*' || U.length < 2, name = esc(foodName(x));
+    return `<div class="fi"><div class="fh"><b>${name}</b><span class="mut sm" id="fk-${j}">${itemK(x)}</span></div>${x.v[0] === '*' ? `<div class="grid"><div><label for="ck-${j}">Calorías por porción</label><input id="ck-${j}" data-own="k" data-j="${j}" type="number" inputmode="numeric" min="0" max="3000" value="${x.k ?? ''}"></div><div><label for="cp-${j}">Proteína en g <span class="mut">(opcional)</span></label><input id="cp-${j}" data-own="p" data-j="${j}" type="number" inputmode="numeric" min="0" max="200" value="${x.p ?? ''}"></div></div>` : ''}
+      <div class="fq"><button data-a="stepq" data-j="${j}" data-v="-1" aria-label="Menos ${name}" ${n <= stepOf(x) ? 'disabled' : ''}>−</button><input id="q-${j}" data-n="${j}" type="number" inputmode="decimal" min="0" step="any" aria-label="Cantidad de ${name}" value="${n}"><button data-a="stepq" data-j="${j}" data-v="1" aria-label="Más ${name}">+</button>${one ? `<span>${n === 1 ? U[k][0] : U[k][1]}</span>` : `<select id="u-${j}" data-u="${j}" aria-label="Medida de ${name}">${U.map((u, i) => `<option value="${i}" ${i === k ? 'selected' : ''}>${u[0] === 'g' ? 'gramos' : n === 1 && i === k ? u[0] : u[1]}</option>`).join('')}</select>`}<button class="txt" data-a="rmit" data-j="${j}" aria-label="Quitar ${name}">Quitar</button></div></div>`;
+  }
+  const itemK = x => { const t = foodSum([x]); return x.v[0] === '*' && !(+x.k >= 0 && x.k !== '' && x.k != null) ? 'Faltan sus calorías' : `${fmt(t.k)} kcal, ${fmt(t.p)} g de proteína`; };
+  const itemBad = l => { const o = l.find(x => x.v[0] === '*' && (x.k == null || x.k === '' || !(+x.k >= 0 && +x.k <= 3000) || !((+x.p || 0) >= 0 && (+x.p || 0) <= 200))); if (o) return `Escribe las calorías de ${foodName(o)}, o quítalo.`; const z = l.find(x => !(x.q > 0)); return z ? `Revisa la cantidad de ${foodName(z)}: debe ser mayor que cero.` : ''; };
+  const keepMine = l => { const c = l.filter(x => x.v[0] === '*'); if (c.length) save('profile', '', { ...S.profile, myFoods: [...c.map(x => ({ n: x.n, k: +x.k, p: +x.p || 0 })), ...(S.profile.myFoods || []).filter(m => !c.some(x => plain(x.n) === plain(m.n)))].slice(0, 60) }); };
+  const listName = l => { const a = l.slice(0, 3).map(x => foodName(x).toLowerCase()); return a.length ? cap1((a.length > 1 && l.length < 4 ? `${a.slice(0, -1).join(', ')} y ${a[a.length - 1]}` : a.join(', ')) + (l.length > 3 ? ' y más' : '')).slice(0, 60) : ''; };
+  function addItem(x) { const E = ui.eat, old = x.v !== '*' && E.items.find(i => i.v === x.v); if (old) setCount(old, count(old) + (units(old.v)[unitOf(old)][0] === 'g' ? 50 : 1)); else E.items.push(x); E.find = ''; E.cat = null; render(); const j = old ? E.items.indexOf(old) : E.items.length - 1; $(`#q-${j}`)?.closest('.fi').scrollIntoView({ block: 'center' }); if (x.v === '*' && x.k == null) $(`#ck-${j}`)?.focus({ preventScroll: true }); }
+
   function eatView() {
     const E = ui.eat, hide = flags(S.profile).noNumbers, M = dayMenu(P(), E.date, nut(), S.profile.food).meals, t = eatSum();
-    const opts = `<option value="">Elige uno…</option><optgroup label="Platillos y antojos">${DISHES.map((d, i) => `<option value="#${i}">${d[0]} (${d[1]})</option>`).join('')}</optgroup>${GROUPS.map(g => `<optgroup label="${g}">${Object.keys(F).filter(k => F[k].g === g).map(k => `<option value="${k}">${cap1(LABEL(k))} (${portion(k)})</option>`).join('')}</optgroup>`).join('')}`;
-    const picker = () => `<div class="stack">${E.items.map((x, j) => `<div class="it"><span><b>${x.v[0] === '#' ? DISHES[+x.v.slice(1)][0] : cap1(LABEL(x.v))}</b><br><span class="mut sm">${E.fix && F[x.v] && !F[x.v].u ? 'Gramos ya cocido' : `Porción: ${portion(x.v)}`}</span></span>${E.fix && F[x.v] && !F[x.v].u ? `<input id="q-${j}" data-gr="${j}" type="number" inputmode="numeric" min="1" max="2000" style="width:92px;margin:0" aria-label="Gramos" value="${Math.round((BASE[x.v] || 100) * x.q)}">` : `<select id="q-${j}" data-q="${j}" aria-label="Porciones">${[.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6].map(q => `<option value="${q}" ${x.q === q ? 'selected' : ''}>× ${q}</option>`).join('')}</select>`}<button data-a="rmit" data-j="${j}">Quitar</button></div>`).join('')}<div><label for="e-add">${E.items.length ? 'Agregar otro' : 'Agrega lo que llevaba'}</label><select id="e-add" data-add="1">${opts}</select></div></div>`;
+    const picker = () => `<div><label for="e-find">${E.items.length ? 'Agregar otro alimento' : 'Agrega lo que llevaba, uno por uno'}</label><input id="e-find" data-find="1" type="search" autocomplete="off" autocapitalize="none" enterkeyhint="search" placeholder="Busca: huevo, plátano, leche…" value="${esc(E.find || '')}"><div id="e-res" aria-live="polite">${foundView()}</div></div>${E.items.length ? `<div class="stack" id="e-items"><h3>Lo que lleva</h3>${E.items.map(itemView).join('')}</div>` : ''}`;
     return `<header><div class="in"><div class="top"><b>${E.fix ? 'Comida fija' : E.id ? 'Editar comida' : 'Otra comida'}</b><button data-a="uneat">Cancelar</button></div><h1>${E.fix ? '¿Qué comes siempre?' : '¿Qué comiste?'}</h1><p class="lead">${E.fix ? 'La guardas una vez y aparece sola en tu menú.' : 'Regístralo aunque no esté en tu menú.'}</p>${E.photo ? '<div style="height:34px"></div>' : ART.scene('n')}</div></header>
     <main class="in"><section class="stack" style="gap:22px">
       <div>${E.photo ? `<img class="shot" src="${esc(E.photo)}" alt="Foto de tu comida">` : ''}<div class="row"><label class="btn filebtn" for="e-file">${E.photo ? 'Cambiar foto' : 'Tomar o elegir foto'}<input id="e-file" type="file" accept="image/*"></label>${E.photo ? '<button data-a="nophoto">Quitar foto</button>' : ''}</div><p class="mut sm" style="margin-top:8px">La foto se queda en tu teléfono. La app no reconoce el platillo sola: escríbelo tú abajo.</p></div>
@@ -292,7 +311,7 @@
       ${E.fix && E.mode !== 'ing' ? `<h3>Alimentos para tu lista del súper <span class="mut">(opcional)</span></h3>${picker()}` : ''}${E.mode === 'ing' ? `${picker()}`
       : E.mode === 'size' ? `<div class="chips">${Object.entries(SIZES).map(([v, x]) => `<label><input type="radio" name="es" id="es-${v}" data-eat="size" value="${v}" ${E.size === v ? 'checked' : ''}>${x[0]}, unas ${x[1]} kcal</label>`).join('')}</div>`
       : E.mode === 'num' ? `<div class="grid"><div><label for="e-k">Calorías</label><input id="e-k" data-eat="k" type="number" inputmode="numeric" min="0" max="5000" value="${esc(E.k)}"></div><div><label for="e-p">Proteína en g <span class="mut">(opcional)</span></label><input id="e-p" data-eat="p" type="number" inputmode="numeric" min="0" max="300" value="${esc(E.p)}"></div></div>` : ''}
-      ${t && E.mode !== 'num' ? `<p class="note"><b>Aproximado: ${fmt(t.k)} kcal y ${fmt(t.p)} g de proteína.</b> Puede variar bastante según la receta y el tamaño.</p>` : ''}`}
+      ${t && E.mode !== 'num' ? `<p class="note" id="e-tot"><b>Aproximado: ${fmt(t.k)} kcal y ${fmt(t.p)} g de proteína.</b> Puede variar bastante según la receta y el tamaño.</p>` : ''}`}
       ${E.fix ? `<div><label for="e-how">Receta <span class="mut">(opcional)</span></label><textarea id="e-how" data-eat="how" rows="5" maxlength="2000" placeholder="Escribe o pega tu receta">${esc(E.how)}</textarea></div><div><label for="e-more">Otros ingredientes para el súper <span class="mut">(uno por renglón, opcional)</span></label><textarea id="e-more" data-eat="more" rows="3" maxlength="600" placeholder="Ej. chile guajillo">${esc(E.more)}</textarea></div>` : ''}
       <p class="err" id="eerr" role="alert"></p><div><button class="pri" data-a="${E.fix ? 'savefix' : 'saveeat'}">Guardar comida</button></div></section></main>`;
   }
@@ -307,7 +326,7 @@
   }
   // Ingredientes escritos a mano en las comidas fijas, con las veces que se usan
   function ownList(sh) {
-    const t = {}; for (let i = 0; i < sh.len; i++) for (const m of dayMenu(P(), addDays(sh.from, i), nut(), S.profile.food).meals) if (m.fixed) for (const x of (m.more || '').split('\n').map(z => z.trim()).filter(Boolean)) t[x] = (t[x] || 0) + 1;
+    const t = {}; for (let i = 0; i < sh.len; i++) for (const m of dayMenu(P(), addDays(sh.from, i), nut(), S.profile.food).meals) if (m.fixed) for (const x of [...(m.xt || []), ...(m.more || '').split('\n')].map(z => z.trim()).filter(Boolean)) t[x] = (t[x] || 0) + 1;
     return Object.entries(t).map(([x, n]) => n > 1 ? `${x} (para ${n} días)` : x);
   }
   // ---- Lo que quiero lograr con la comida ----
@@ -538,12 +557,16 @@
       const date = ui.tab === 'comida' && ui.foodDay && ui.foodDay <= today() ? ui.foodDay : today(), x = b.dataset.id && (days()[date]?.extras || []).find(e => e.id === b.dataset.id);
       const ph = x?.photo ? await Photos.get(x.id).catch(() => null) : null;
       ui.tab = 'comida'; ui.act = ui.home = null; ui.ask = null;
-      ui.eat = x ? { date, id: x.id, name: x.name, rep: x.rep ?? '', mode: x.mode || 'num', items: x.items || [], size: x.size || 'medio', k: x.k ?? '', p: x.p ?? '', photo: ph } : { date, id: null, name: '', rep: b.dataset.i ?? '', mode: 'ing', items: [], size: 'medio', k: '', p: '', photo: null };
+      ui.eat = x ? { date, id: x.id, name: x.name, rep: x.rep ?? '', mode: x.mode || 'num', items: structuredClone(x.items || []), size: x.size || 'medio', k: x.k ?? '', p: x.p ?? '', photo: ph } : { date, id: null, name: '', rep: b.dataset.i ?? '', mode: 'ing', items: [], size: 'medio', k: '', p: '', photo: null };
       render(); scrollTo(0, 0);
     },
     uneat() { ui.eat = null; render(); scrollTo(0, 0); },
     nophoto() { ui.eat.photo = null; render(); },
-    rmit(b) { ui.eat.items.splice(+b.dataset.j, 1); render(); },
+    rmit(b) { const y = scrollY; ui.eat.items.splice(+b.dataset.j, 1); render(); scrollTo(0, y); },
+    cat(b) { const y = scrollY, E = ui.eat; E.cat = E.cat === b.dataset.v ? null : b.dataset.v; $('#e-res').innerHTML = foundView(); scrollTo(0, y); $(`[data-a=cat][data-v="${b.dataset.v}"]`)?.focus({ preventScroll: true }); },
+    addfood(b) { const m = b.dataset.m != null && S.profile.myFoods[+b.dataset.m], v = b.dataset.v; addItem(m ? { v: '*', ...m, q: 1 } : { v, q: units(v)[0][2] / base(v), u: 0 }); },
+    ownfood() { const n = (ui.eat.find || '').trim().slice(0, 40); addItem({ v: '*', n: n ? cap1(n) : 'Otro alimento', k: null, p: null, q: 1 }); },
+    stepq(b) { const x = ui.eat.items[+b.dataset.j], s = stepOf(x), y = scrollY, id = `[data-a=stepq][data-j="${b.dataset.j}"][data-v="${b.dataset.v}"]`; setCount(x, Math.max(s, Math.round((count(x) + s * +b.dataset.v) * 100) / 100)); render(); scrollTo(0, y); $(id)?.focus({ preventScroll: true }); },
     fix() { ui.fix = true; ui.ask = null; render(); scrollTo(0, 0); },
     unfix() { ui.fix = ui.ask = null; render(); scrollTo(0, 0); },
     async editfix(b) {
@@ -555,27 +578,28 @@
       const E = ui.eat, er = m => { $('#eerr').textContent = m; }, hide = flags(S.profile).noNumbers;
       if (!E.name.trim()) return er('Escribe el nombre de tu comida.');
       if (!E.days.length) return er('Elige al menos un día.');
-      if (E.items.some(x => !(x.q > 0))) return er('Revisa los gramos: deben ser mayores que cero.');
+      if (!hide && itemBad(E.items)) return er(itemBad(E.items));
       if (!hide && E.mode === 'num' && !(E.k !== '' && +E.k > 0 && +E.k <= 3000 && (+E.p || 0) >= 0 && (+E.p || 0) <= 300)) return er('Escribe calorías entre 1 y 3,000, o elige "No calcular".');
       if (!hide && E.mode === 'ing' && !E.items.length) return er('Agrega sus alimentos, o elige otra forma de calcular las calorías.');
       const id = E.id || 'f' + Date.now(), old = (S.profile.fixed || []).find(x => x.id === id), t = eatSum(), ing = {};
       for (const { v, q } of E.items) if (F[v]) ing[v] = Math.round((ing[v] || 0) + (BASE[v] || 100) * q);
-      const mac = E.mode === 'ing' ? macro(ing) : {}, r = v => v == null ? null : Math.round(v);
+      const mac = E.mode === 'ing' ? foodSum(E.items) : {}, xt = E.items.filter(z => MORE[z.v] || z.v === '*').map(foodName), al = E.items.some(z => MORE[z.v]?.al && moreBad(MORE[z.v].al)), r = v => v == null ? null : Math.round(v);
       let photo = false;
       if (E.photo) try { await Photos.put(id, E.photo); photo = true; } catch { toast('No se pudo guardar la foto; guardé el resto.'); }
       else if (old?.photo) Photos.del(id).catch(() => {});
-      const x = { id, slot: E.slot, days: [...E.days].sort(), from: old?.from || today(), name: E.name.trim(), mode: hide ? 'no' : E.mode, items: E.items, size: E.size, ing, k: t ? r(t.k) : null, p: t ? r(t.p) : null, c: r(mac.c), f: r(mac.f), fb: r(mac.fb), how: E.how.trim(), more: E.more.trim(), photo };
+      const x = { id, slot: E.slot, days: [...E.days].sort(), from: old?.from || today(), name: E.name.trim(), mode: hide ? 'no' : E.mode, items: E.items, size: E.size, ing, k: t ? r(t.k) : null, p: t ? r(t.p) : null, c: r(mac.c), f: r(mac.f), fb: r(mac.fb), how: E.how.trim(), more: E.more.trim(), xt, photo };
       // Un solo platillo fijo por comida y día: el nuevo toma esos días
       let took = ''; const rest = (S.profile.fixed || []).filter(z => z.id !== id).map(z => { if (z.slot !== x.slot || !z.days.some(d => x.days.includes(d))) return z; took = z.name; return { ...z, days: z.days.filter(d => !x.days.includes(d)) }; });
-      save('profile', '', { ...S.profile, fixed: [...rest, x] }); ui.eat = null; ui.fix = true; render(); scrollTo(0, 0);
-      if (!E.photo || photo) toast(!allowed(P(), { ing }) ? 'Guardada. Ojo: lleva algo que marcaste como alergia o que no comes.' : took ? `Guardada. Reemplaza a ${took} esos días.` : `Guardada. ${S.profile.fixedOff ? 'Tus comidas fijas siguen en pausa.' : `La verás ${(n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : `el ${DAYL[(dow(today()) + n) % 7]}`)([0, 1, 2, 3, 4, 5, 6].find(n => x.days.includes((dow(today()) + n) % 7)))} en tu menú.`}`);
+      save('profile', '', { ...S.profile, fixed: [...rest, x] }); if (E.mode === 'ing') keepMine(E.items); ui.eat = null; ui.fix = true; render(); scrollTo(0, 0);
+      if (!E.photo || photo) toast(al || !allowed(P(), { ing }) ? 'Guardada. Ojo: lleva algo que marcaste como alergia o que no comes.' : took ? `Guardada. Reemplaza a ${took} esos días.` : `Guardada. ${S.profile.fixedOff ? 'Tus comidas fijas siguen en pausa.' : `La verás ${(n => n === 0 ? 'hoy' : n === 1 ? 'mañana' : `el ${DAYL[(dow(today()) + n) % 7]}`)([0, 1, 2, 3, 4, 5, 6].find(n => x.days.includes((dow(today()) + n) % 7)))} en tu menú.`}`);
     },
     delfix(b) { if (!confirm2(b.dataset.id)) return; const x = S.profile.fixed.find(z => z.id === b.dataset.id); if (x.photo) Photos.del(x.id).catch(() => {}); save('profile', '', { ...S.profile, fixed: S.profile.fixed.filter(z => z !== x) }); render(); },
     pausefix() { save('profile', '', { ...S.profile, fixedOff: !S.profile.fixedOff }); render(); toast(S.profile.fixedOff ? 'En pausa. Vuelve el menú de la app.' : 'Tus comidas fijas están de vuelta.'); },
     skipfix(b) { const lim = addDays(today(), -21), f = Object.fromEntries(Object.entries(S.profile.fixSkip || {}).filter(([k]) => k.slice(0, 10) >= lim)), k = b.dataset.k; f[k] ? delete f[k] : f[k] = true; const y = scrollY; save('profile', '', { ...S.profile, fixSkip: f }); render(); scrollTo(0, y); },
     async saveeat() {
-      const E = ui.eat, er = m => { $('#eerr').textContent = m; }, first = E.items[0]?.v;
-      const name = E.name.trim() || (first ? (first[0] === '#' ? DISHES[+first.slice(1)][0] : cap1(LABEL(first))) : '');
+      const E = ui.eat, er = m => { $('#eerr').textContent = m; };
+      const name = E.name.trim() || listName(E.items);
+      if (E.mode === 'ing' && itemBad(E.items)) return er(itemBad(E.items));
       if (!name && !E.photo) return er('Escribe qué comiste o agrega una foto.');
       if (E.mode === 'num' && E.k !== '' && !(+E.k >= 0 && +E.k <= 5000 && (+E.p || 0) >= 0 && (+E.p || 0) <= 300)) return er('Revisa las calorías o la proteína: están fuera de rango.');
       const R = snapR(), t = eatSum(), id = E.id || 'c' + Date.now(), rep = E.rep === '' ? null : +E.rep, D = days()[E.date] || {}, old = (D.extras || []).find(x => x.id === id);
@@ -585,6 +609,7 @@
       const x = { id, at: old?.at || Date.now(), name: name || 'Comida', rep, mode: E.mode, items: E.items, size: E.size, k: t ? Math.round(t.k) : null, p: t ? Math.round(t.p) : null, photo };
       const m = [...(D.meals || [])]; if (old?.rep != null) m[old.rep] = false; if (rep != null) { for (let i = 0; i <= rep; i++) m[i] = !!m[i]; m[rep] = true; }
       saveDay(E.date, { meals: m.map(Boolean), extras: [...(D.extras || []).filter(e => e.id !== id && (rep == null || e.rep !== rep)), x] });
+      if (E.mode === 'ing') keepMine(E.items);
       ui.eat = null; render(); scrollTo(0, 0); if (!E.photo || photo) toast(old ? 'Comida actualizada.' : `Comida registrada. ${levelUp(R)}`);
     },
     deleat(b) {
@@ -691,6 +716,7 @@
   });
   document.addEventListener('click', () => { try { snd ||= new (window.AudioContext || window.webkitAudioContext)(); if (snd.state === 'suspended') snd.resume(); } catch { } }, true); // el sonido necesita un toque previo
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ui.live && ui.tab === 'entreno') awake(true); });
+  document.addEventListener('input', e => { if (e.target.dataset.find && ui.eat) { ui.eat.find = e.target.value; $('#e-res').innerHTML = foundView(); } });
   document.addEventListener('input', e => { // la etiqueta sigue al dedo
     const t = e.target; if (t.type !== 'range') return;
     $('#' + t.id + '-o').textContent = dur(+t.value); t.style.setProperty('--p', t.value / 1.2 + '%'); t.setAttribute('aria-valuetext', dur(+t.value));
@@ -703,11 +729,11 @@
     }
     if (t.id === 'e-file') { const f = t.files[0]; if (!f) return; try { ui.eat.photo = await Photos.shrink(f); render(); } catch { $('#eerr').textContent = 'No pude abrir esa imagen. Prueba con otra.'; } }
     else if (d.fd) { const E = ui.eat, i = +d.fd; E.days = t.checked ? [...E.days, i] : E.days.filter(z => z !== i); $('#eerr').textContent = ''; }
-    else if (d.gr) { const y = scrollY, x = ui.eat.items[+d.gr]; x.q = clamp(+t.value || 0, 0, 2000) / (BASE[x.v] || 100); render(); scrollTo(0, y); }
     else if (d.eat === 'mode' || d.eat === 'size' || d.act === 'date') { const y = scrollY; render(); scrollTo(0, y); }
     else if (d.act === 'name') $('.scene').outerHTML = ART.scene(actArt(t.value));
-    else if (d.add) { if (t.value) { const y = scrollY; ui.eat.items.push({ v: t.value, q: 1 }); render(); scrollTo(0, y); } }
-    else if (d.q) { const y = scrollY; ui.eat.items[+d.q].q = +t.value; render(); scrollTo(0, y); }
+    else if (d.n) { const y = scrollY; setCount(ui.eat.items[+d.n], clamp(+t.value || 0, 0, 5000)); render(); scrollTo(0, y); }
+    else if (d.u) { const y = scrollY, x = ui.eat.items[+d.u], old = units(x.v)[unitOf(x)], g = old[2] * count(x); x.u = +t.value; const u = units(x.v)[x.u]; setCount(x, u[0] === 'g' ? Math.round(g) : old[0] === 'g' ? Math.max(.5, Math.round(g / u[2] * 2) / 2) : 1); render(); scrollTo(0, y); }
+    else if (d.own) { const y = scrollY; ui.eat.items[+d.j][d.own] = t.value === '' ? null : +t.value; render(); scrollTo(0, y); }
     else if (d.place != null) {
       const x = current().o.date, lim = addDays(today(), -21), h = Object.fromEntries(Object.entries(S.profile.homeOn || {}).filter(([k]) => k >= lim)); // por fecha: los demás días siguen igual
       if (d.place) h[x] = 1; else delete h[x];
