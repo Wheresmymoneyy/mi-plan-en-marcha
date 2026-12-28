@@ -23,7 +23,7 @@ const EX = [
   ['bagrdl', 'Peso muerto rumano con mochila', 'hi', 'h', 'l', 'Mochila cargada pegada a las piernas; lleva la cadera atrás con la espalda neutra.'],
   ['bench', 'Press de banca', 'hp', 'g', 's', 'Escápulas juntas; baja la barra al pecho con control. Usa seguros o pide apoyo.'],
   ['dbbench', 'Press de pecho con mancuernas', 'hp', 'mg', 's', 'Codos a unos 45 grados del cuerpo.'],
-  ['pushup', 'Lagartijas', 'hp', 'nbmpg', 's', 'Cuerpo en línea. Si no llegas al rango, apoya las manos en una mesa firme.'],
+  ['pushup', 'Lagartijas', 'hp', 'nbmpg', 's', 'Cuerpo en línea. Si no llegas al rango, apoya las rodillas.'],
   ['widepush', 'Lagartijas abiertas', 'hp', 'h', 's', 'Manos más anchas que los hombros; baja con el cuerpo en línea.'],
   ['declinepush', 'Lagartijas con pies elevados', 'hp', 'h', 's', 'Pies en una silla firme contra la pared. Si pierdes la línea del cuerpo, baja los pies al piso.'],
   ['chestpress', 'Press de pecho en máquina', 'hp', 'g', '', 'Ajusta el asiento para empujar a la altura media del pecho.'],
@@ -63,7 +63,10 @@ const EX = [
   ['lateral', 'Elevación lateral', 'la', 'bmg', 's', 'Sube hasta la altura del hombro, sin impulso.'],
 ].map(([id, name, pat, eq, avoid, cue, sec]) => ({ id, name, pat, eq, avoid, cue, sec: sec === 's' }));
 
-// Calistenia: lo que pide algún objeto solo entra si la persona lo elige con Cambiar. HARDER: cómo hacerlo más difícil
+// Ejercicios que se hacen con el cuerpo aunque haya equipo: no piden peso, pero se puede agregar
+const BODY = ['airsquat', 'wallsit', 'boxsquat', 'slrdl', 'onebridge', 'slcurl', 'pushup', 'widepush', 'declinepush', 'wallpush', 'pike', 'traise', 'iraise', 'yraise', 'pullup', 'prone', 'plank', 'deadbug', 'sideplank', 'birddog', 'selfcurl', 'closepush'];
+const noLoad = (id, home) => BODY.includes(id) || (home && EX.some(e => e.id === id) && !/^bag/.test(id));
+// Calistenia: sin accesorios, ni siquiera con Cambiar. Solo queda la silla si una molestia no deja otra opción. HARDER: cómo hacerlo más difícil
 const GEAR = { pullup: 'una barra firme', bagsquat: 'una mochila con libros', bagrdl: 'una mochila con libros', bagrow: 'una mochila con libros', bagcurl: 'una mochila con libros', declinepush: 'una silla firme', bulgarian: 'una silla firme', boxsquat: 'una silla firme', stepup: 'un escalón', slcurl: 'calcetines y piso liso' };
 const HARDER = {
   onebridge: 'haz una pausa de 3 segundos arriba', traise: 'aguanta 5 segundos arriba', iraise: 'aguanta 5 segundos arriba', yraise: 'aguanta 5 segundos arriba',
