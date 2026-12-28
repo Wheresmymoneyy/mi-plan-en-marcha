@@ -196,5 +196,7 @@ const SOURCES = [
   ['Pasos', 'En 15 cohortes, el menor riesgo se estabilizó cerca de 8,000 a 10,000 pasos en menores de 60 años y de 6,000 a 8,000 en mayores.', 'Paluch y col. 2022, The Lancet Public Health', 'https://pubmed.ncbi.nlm.nih.gov/35247352/'],
   ['Registro', 'Registrar comida, ejercicio y peso se asocia con mayor pérdida de peso, aunque la calidad de la evidencia es débil.', 'Burke y col. 2011', 'https://pubmed.ncbi.nlm.nih.gov/21185970/'],
   ['Recompensas', 'La gamificación aumentó la actividad física de forma pequeña a mediana en 16 ensayos; el efecto baja con el tiempo.', 'Mazeas y col. 2022, JMIR', 'https://www.jmir.org/2022/1/e26779'],
+  ['Sueño', 'Los adultos deben dormir 7 horas o más por noche de forma regular.', 'Consenso de la AASM y la Sleep Research Society, 2015', 'https://pubmed.ncbi.nlm.nih.gov/26194576/'],
+  ['Siestas', 'En ensayos con deportistas, las siestas de 30 a menos de 60 min dieron el mayor beneficio al rendimiento, dejando al menos 1 hora entre despertar y entrenar. Que completen tu meta si dormiste 6 h o más es una regla de esta app.', 'Metaanálisis de 2023, British Journal of Sports Medicine', 'https://pubmed.ncbi.nlm.nih.gov/36690376/'],
   ['Filtro de salud', 'El consenso ACSM decide si hace falta consulta médica según actividad actual, síntomas y enfermedades conocidas.', 'Riebe y col. 2015', 'https://digitalcommons.uri.edu/kinesiology_facpubs/180'],
 ];

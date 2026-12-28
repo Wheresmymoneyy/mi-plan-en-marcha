@@ -436,11 +436,14 @@ function rescale(p, xp, today) {
 }
 const need = (l, sc) => { const c = sc?.costs || SHAPE; let t = 0; for (let i = 0; i < l - 1; i++) t += c[Math.min(i, 9)]; return t; };
 const levelOf = (xp, sc) => { let l = 1; while (xp >= need(l + 1, sc)) l++; return l; };
+// Meta de sueño: 7 h en la noche. La siesta completa lo que falte si la noche fue de 6 h o más
+const mins = h => Math.round((+h || 0) * 60);
+const slept = x => mins(x.sleep) >= 420 || (mins(x.sleep) >= 360 && mins(x.sleep) + mins(x.nap) >= 420);
 function rewards(p, sessions, checkins, days, today) {
   const dayList = Object.entries(days);
   const meals = dayList.reduce((a, [, d]) => a + Math.min(6, (d.meals || []).filter(Boolean).length + (d.extras || []).filter(x => x.rep == null).length), 0); // cuenta lo de la app y lo registrado aparte
   const steps = dayList.filter(([d, x]) => x.steps && x.steps >= stepsGoal(p, weekOf(p, d))).length;
-  const sleep = dayList.filter(([, x]) => x.sleep >= 7).length;
+  const sleep = dayList.filter(([, x]) => slept(x)).length;
   const uniq = new Set(sessions.map(s => s.date)).size;
   const plus = new Set(sessions.filter(s => s.extra && sessions.some(o => o !== s && o.date === s.date)).map(s => s.date)).size; // actividad además de la sesión
   const habits = dayList.reduce((a, [, x]) => a + Math.min(4, (x.habits || []).length), 0);
@@ -453,7 +456,7 @@ function rewards(p, sessions, checkins, days, today) {
     ['Peso actualizado en tu perfil', edits * 40, by(edits, 'cambio', 'cambios', 40)], ['Revisiones', revs * 40, by(revs, 'revisión', 'revisiones', 40)], ['Sesiones y actividades', uniq * 50, by(uniq, 'día', 'días', 50)],
     ['Actividad adicional', plus * 20, by(plus, 'día', 'días', 20)], ['Pesas, series y marcas', liftPoints(sessions), 'Por el peso que moviste, tus series y las marcas que superaste.'],
     ['Hábitos', habits * 5, by(habits, 'hábito', 'hábitos', 5)], ['Meta de pasos', steps * 15, by(steps, 'día', 'días', 15)],
-    ['Comidas registradas', meals * 5, by(meals, 'comida', 'comidas', 5)], ['Dormir 7 h o más', sleep * 5, by(sleep, 'noche', 'noches', 5)]].filter(x => x[1]);
+    ['Comidas registradas', meals * 5, by(meals, 'comida', 'comidas', 5)], ['Dormir 7 h o más', sleep * 5, by(sleep, 'día', 'días', 5)]].filter(x => x[1]);
   const xp = parts.reduce((a, x) => a + x[1], 0);
   const gate = p.scale ? addDays(p.scale.end, -7) : null; let level = levelOf(xp, p.scale), hold = null;
   if (gate && level > 10 && today < gate) { level = 10; hold = gate; } // el último nivel se gana en la semana final
@@ -476,7 +479,7 @@ function rewards(p, sessions, checkins, days, today) {
     ['Buen ritmo', 'Racha de 2 semanas', best, 2], ['Constancia', 'Racha de 4 semanas', best, 4],
     ['Trimestre', 'Racha de 12 semanas', best, 12], ['Me conozco', 'Haz 4 revisiones', checkins.length, 4],
     ['Bitácora', 'Haz 12 revisiones', checkins.length, 12], ['Buena mesa', 'Registra 30 comidas', meals, 30],
-    ['Caminante', 'Cumple 14 días de pasos', steps, 14], ['Descanso serio', 'Duerme 7 h o más 14 noches', sleep, 14],
+    ['Caminante', 'Cumple 14 días de pasos', steps, 14], ['Descanso serio', 'Duerme 7 h o más 14 días', sleep, 14],
     ['Más fuerte', 'Mejora tu marca en 3 ejercicios', pr, 3], ['Mil series', 'Completa 1,000 series', sets, 1000],
   ].map(([name, how, v, goal]) => ({ name, how, v: Math.min(v, goal), goal, won: v >= goal }));
   return { xp, parts, hold, level, from: need0, to: need1, streak, best, badges, uniq, themes: THEMES.map(([id, name, lv]) => ({ id, name, lv, open: level >= lv })) };
