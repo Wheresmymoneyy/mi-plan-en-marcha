@@ -222,7 +222,7 @@
     const p = P(), t = today(), pl = weekPlan(p, t), fl = flags(p), wk = pl.wk, sg = stepsGoal(p, wk);
     const D = days(), d = D[t] || {}, menu = dayMenu(p, t, nut(), p.food);
     const mon = monday(t), done = new Set(sessions().filter(s => s.date >= mon && s.date <= addDays(mon, 6)).map(s => s.date)).size;
-    const mealsDone = menu.meals.filter(m => d.meals?.[m.i]).length;
+    const mealsDone = menu.meals.filter(m => d.meals?.[m.i] || d.extras?.some(e => e.rep === m.i)).length;
     const td = pl.days.find(x => x.date === t), next = pl.days.find(x => x.date > t) || weekPlan(p, addDays(mon, 7)).days[0];
     const fin = doneOn(t), R = rewards(p, sessions(), checkins(), D, t);
     const head = fin ? 'Sesión de hoy completada' : td ? td.session.name : 'Hoy toca descansar';
@@ -237,7 +237,7 @@
       <section class="bans">${go2('entreno', 'lift', 'Entrenos', `${done} de ${pl.days.length} esta semana`, done / pl.days.length)}${go2('comida', 'c', 'Comida', `${mealsDone} de ${menu.meals.length} hoy`, mealsDone / menu.meals.length)}${go2('progreso', 'climb', 'Progreso', p.goal === 'grasa' || p.goal === 'musculo' ? GOALS[p.goal] : 'Tus marcas')}${go2('logros', 'cheer', 'Logros', DUEL ? `${hero(R.level).n} contra ${foe(R.level).n}` : `Nivel ${R.level}, racha de ${R.streak}`, DUEL ? life(R) / 100 : (R.xp - R.from) / (R.to - R.from))}</section>
       <section class="row"><button data-a="eat">Comí otra cosa</button><button data-a="act">Hice otro ejercicio</button></section>
       <section class="two"><div><h2>Registro de hoy</h2><div class="grid" style="margin-top:14px"><div><label for="steps">Pasos</label><input id="steps" data-day="steps" type="number" inputmode="numeric" min="0" max="80000" value="${d.steps ?? ''}" placeholder="Meta: ${fmt(sg)}"></div>${[['sleep', 'Dormí anoche', 'Meta: 7 h o más'], ['nap', 'Siesta', 'Opcional']].map(([k, l, e]) => `<div><span class="lab" id="l-${k}">${l}</span><button class="pick" id="b-${k}" data-a="pick" data-v="${k}" aria-labelledby="l-${k} b-${k}">${d[k] ? hm(d[k]) : `<span class="mut">${e}</span>`}</button></div>`).join('')}</div>${R.lost.at[t]?.includes('sleep') ? '' : sleepNote(d)}${lossNote(R)}</div>
-      <div><h2>Comidas de hoy</h2>${menu.meals.map(m => `<div class="row" style="flex-wrap:nowrap;margin-top:10px"><button class="ck" style="width:46px;flex:none" data-a="ate" data-d="${t}" data-i="${m.i}" aria-pressed="${!!d.meals?.[m.i]}" aria-label="Marcar ${esc(m.name)}">${d.meals?.[m.i] ? 'Sí' : ''}</button><span><b>${SLOTNAME[m.slot]}.</b> ${esc(m.name)}</span></div>`).join('')}<button class="txt" data-a="tab" data-v="comida">Ver cantidades y recetas</button></div></section>
+      <div><h2>Comidas de hoy</h2>${menu.meals.map(m => { const x = (d.extras || []).find(e => e.rep === m.i), on = x || d.meals?.[m.i]; return `<div class="row" style="flex-wrap:nowrap;margin-top:10px"><button class="ck" style="width:46px;flex:none" ${x ? `data-a="eat" data-id="${esc(x.id)}" aria-label="Editar ${esc(x.name)}"` : `data-a="ate" data-d="${t}" data-i="${m.i}" aria-label="Marcar ${esc(m.name)}"`} aria-pressed="${!!on}">${on ? 'Sí' : ''}</button><span><b>${SLOTNAME[m.slot]}.</b> ${esc((x || m).name)}</span></div>`; }).join('')}<button class="txt" data-a="tab" data-v="comida">Ver cantidades y recetas</button></div></section>
     </main>`;
   }
 
